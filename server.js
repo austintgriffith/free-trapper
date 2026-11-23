@@ -2,7 +2,7 @@
 // records the VM's traffic from outside (tcpdump on the bridge), and serves one
 // page: the wallet (live, clickable), every stop it reaches, and what broke.
 //
-//   VM=crops-live GUEST_IP=… NODE_URL=http://192.168.68.79:8545 node server.js   (./trapper up does this)
+//   VM=free-trapper GUEST_IP=… NODE_URL=http://<your node>:8545 node server.js   (./trapper up does this)
 //
 // Page: http://<this machine>:8899/<token>/   (token in out/token)
 const fs = require("fs");
@@ -12,7 +12,7 @@ const crypto = require("crypto");
 const readline = require("readline");
 const { spawn } = require("child_process");
 
-const VM = process.env.VM || "crops-live";
+const VM = process.env.VM || "free-trapper";
 const GUEST_IP = process.env.GUEST_IP || "";
 const NODE_URL = process.env.NODE_URL || "";
 const NODE_IP = (NODE_URL.match(/^https?:\/\/([^/:]+)/) || [])[1] || "";

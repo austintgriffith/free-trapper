@@ -58,7 +58,8 @@ Commands: `tap {x,y}`, `touch {phase,x,y}`, `click {name}`, `fill {placeholder,t
   makes it (`WALLET=instant ./lab warm`, then the local copy built inside).
 - A Trainspotter binary beside `trapper`:
   `GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -o trainspotter ./cmd/trainspotter` in its repo.
-- Your own Ethereum node: `NODE_URL=http://…:8545 ./trapper up`.
+- Your own Ethereum node, with `debug_traceCall` on for the simulator. Put it in `.env` beside the script:
+  `NODE_URL=http://<your node>:8545`
 
 ## 🧔 Files
 

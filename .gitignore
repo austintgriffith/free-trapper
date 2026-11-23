@@ -1,3 +1,6 @@
 out/
 trainspotter
+.env
+LOCAL.md
+HANDOFF-*.md
 .DS_Store

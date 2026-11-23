@@ -9,12 +9,15 @@
 #   ./trapper url       print the page's address
 #   ./trapper log       follow the lab server's log
 #
-# env: VM (crops-live), FROM (crops-warm-instant-local), NODE_URL (your node), PORT (8899), IW_UPDATE=1 (pull the wallet's code first)
+# env (or .env beside this script): NODE_URL (your node, needed), VM (free-trapper), FROM (crops-warm-instant-local),
+# PORT (8899), IW_UPDATE=1 (pull the wallet's code first)
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VM="${VM:-crops-live}"
+# .env beside this script (not in git): your own settings, e.g. NODE_URL=http://<your node>:8545
+[[ -f "$DIR/.env" ]] && { set -a; . "$DIR/.env"; set +a; }
+VM="${VM:-free-trapper}"
 FROM="${FROM:-crops-warm-instant-local}"
-NODE_URL="${NODE_URL:-http://192.168.68.79:8545}"
+NODE_URL="${NODE_URL:-}"
 PORT="${PORT:-8899}"
 OUT="$DIR/out"; mkdir -p "$OUT"
 export PATH="/opt/homebrew/bin:$PATH"
@@ -26,6 +29,7 @@ say() { printf '[%s] %s\n' "$(date '+%T')" "$*" >&2; }
 stop_server() { [[ -f "$OUT/server.pid" ]] && kill "$(cat "$OUT/server.pid")" 2>/dev/null || true; rm -f "$OUT/server.pid"; pkill -f "tcpdump -Z $USER -i bridge100 -l" 2>/dev/null || true; }
 
 up() {
+  [[ -n "$NODE_URL" ]] || { say "no node: put NODE_URL=http://<your node>:8545 in .env"; exit 1; }
   [[ -x "$DIR/trainspotter" ]] || { say "no trainspotter binary here (build it from the trainspotter repo: GOOS=darwin GOARCH=arm64 go build ./cmd/trainspotter)"; exit 1; }
   if ! exists "$VM"; then
     exists "$FROM" || { say "no image $FROM"; exit 1; }
