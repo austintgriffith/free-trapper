@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Free Trapper</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E🦫%3C/text%3E%3C/svg%3E">
 <style>
   :root { --bg:#f6f5f1; --card:#fff; --ink:#1b1b1a; --dim:#6d6c68; --line:#e2e0d9; --red:#c62828; --green:#1f7a3a; --amber:#9a6700; --blue:#1d5fa8; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#141413; --card:#1e1e1c; --ink:#eceae4; --dim:#9a988f; --line:#33322e; --red:#ff6b61; --green:#5fca7d; --amber:#e3b341; --blue:#79b4f5; } }
@@ -41,6 +42,14 @@
   .brow:first-of-type { border-top:0; }
   .mono { font:12px/1.35 ui-monospace, Menlo, monospace; overflow-wrap:anywhere; }
   .scroll { max-height:340px; overflow:auto; }
+  .up .tag { color:var(--green); } .down .tag { color:var(--red); } .behind .tag, .empty-relay .tag { color:var(--amber); } .none .tag { color:var(--dim); }
+  .kit { padding:8px 0; border-top:1px solid var(--line); } .kit:first-of-type { border-top:0; }
+  .kit .top { display:grid; grid-template-columns:64px 1fr auto; gap:8px; align-items:baseline; }
+  .kit .top button { padding:3px 9px; font-size:12px; }
+  .facts { margin:4px 0 0 72px; display:grid; grid-template-columns:minmax(90px, max-content) 1fr; gap:2px 10px; font-size:12px; }
+  .facts span:nth-child(odd) { color:var(--dim); } .facts span { overflow-wrap:anywhere; min-width:0; }
+  .kit pre { margin:8px 0 0; padding:8px; max-height:320px; overflow:auto; background:var(--bg); border:1px solid var(--line); border-radius:8px; font:11px/1.4 ui-monospace, Menlo, monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  @media (max-width:520px) { .facts { margin-left:0; } }
   .big { font-size:22px; font-weight:700; } .big.red { color:var(--red); } .big.green { color:var(--green); }
 </style>
 </head>
@@ -58,6 +67,7 @@
     <div class="bar"><button id="restart">Restart wallet</button><button id="update">Update wallet</button></div>
   </div>
   <div class="side">
+    <section><h2>Your kit <small id="kitsum">what the wallet stands on</small></h2><div id="kit"><div class="empty">Waiting for the box</div></div></section>
     <section><h2>Leaks <small id="leaksum"></small><button id="clear">Clear</button></h2><div id="leaks"></div></section>
     <section><h2>Allowed <small>your node, and inside the box</small></h2><div id="ok"></div></section>
     <section><h2>The Mac itself <small>macOS in the box calling Apple; not the wallet</small></h2><div id="os" class="scroll"></div></section>
@@ -106,18 +116,56 @@ function drawRunning() {
   $("meta").textContent = `${r.wallet || ""} · node ${r.node || "none"} · No external traffic: ${r.noext ? "on" : "off"}${S.outside ? " · outside recording on" : " · NO outside recording"}`;
   $("running").innerHTML = r.rows.map((x) => `<div class="row box"><span class="tag">:${esc(x.port)}</span><span class="host">${esc(x.name)}<div class="sub mono">${esc(x.cmd)}</div></span><span class="n">pid ${esc(x.pid)}</span></div>`).join("");
 }
+// the kit: one block per tool, kept by id so an open log stays open while the facts refresh
+const logOpen = {};
+async function loadLog(id, name) {
+  const pre = document.querySelector(`#kit-${id} pre`); if (!pre) return;
+  const r = await post({ cmd: "log", name });
+  const end = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20 || !pre.textContent;
+  pre.textContent = r.error ? r.error : r.result || "Nothing in this log yet.";
+  if (end) pre.scrollTop = pre.scrollHeight;
+}
+function drawKit() {
+  const items = [...(S.kit || [])];
+  if (!items.length) return;
+  items.push({ id: "outside", name: "Outside watcher", what: "tcpdump on the host: every connection leaving the box", state: S.outside ? "up" : "down", facts: [["Box", S.vm || ""]] });
+  const box = $("kit"); if (box.querySelector(".empty")) box.innerHTML = "";
+  const up = items.filter((x) => x.state === "up").length, miss = items.filter((x) => x.state === "none").length, bad = items.length - up - miss;
+  $("kitsum").textContent = `${up} up${bad ? ` · ${bad} not right` : ""} · ${miss} not in the kit yet`;
+  for (const x of items) {
+    let el = $(`kit-${x.id}`);
+    if (!el) {
+      el = document.createElement("div"); el.id = `kit-${x.id}`;
+      el.innerHTML = `<div class="top"><span class="tag"></span><span class="host"></span><span></span></div><div class="facts"></div>`;
+      if (x.log) {
+        const b = document.createElement("button"); b.textContent = "Log"; el.querySelector(".top span:last-child").append(b);
+        b.onclick = () => {
+          if (logOpen[x.id]) { clearInterval(logOpen[x.id]); delete logOpen[x.id]; el.querySelector("pre").remove(); b.textContent = "Log"; return; }
+          el.append(document.createElement("pre")); b.textContent = "Hide log";
+          loadLog(x.id, x.log); logOpen[x.id] = setInterval(() => loadLog(x.id, x.log), 4000);
+        };
+      }
+      box.append(el);
+    }
+    el.className = `kit ${x.state === "empty" ? "empty-relay" : x.state}`;
+    el.querySelector(".tag").textContent = { up: "UP", down: "DOWN", behind: "BEHIND", empty: "EMPTY", none: "NONE" }[x.state] || x.state;
+    el.querySelector(".host").innerHTML = `${esc(x.name)}<div class="sub">${esc(x.what)}</div>`;
+    el.querySelector(".facts").innerHTML = (x.facts || []).map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join("");
+  }
+}
 function listen() {
   const es = new EventSource(base + "events");
   es.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.type === "hello") { const st = {}; for (const [k, v] of Object.entries(m.S.stops || {})) st[k] = v; S = { ...m.S, stops: st }; $("status").textContent = S.status; draw(); drawBroke(); drawRunning(); }
+    if (m.type === "hello") { const st = {}; for (const [k, v] of Object.entries(m.S.stops || {})) st[k] = v; S = { ...m.S, stops: st }; $("status").textContent = S.status; draw(); drawBroke(); drawRunning(); drawKit(); }
+    else if (m.type === "kit") { S.kit = m.items; drawKit(); }
     else if (m.type === "frame") { $("screen").src = "data:image/jpeg;base64," + m.jpg; fw = m.w; fh = m.h; $("url").textContent = m.url; }
     else if (m.type === "stop") { if (!S.stops[m.s.key]) freshKey = m.s.key; S.stops[m.s.key] = m.s; draw(); }
     else if (m.type === "req") { S.reqs[m.r.host] = m.r; }
     else if (m.type === "broke") { if (!m.again) S.broke.push(m.b); else S.broke[S.broke.length - 1] = m.b; drawBroke(); }
     else if (m.type === "status") $("status").textContent = m.text;
     else if (m.type === "running") { S.running = m.r; drawRunning(); }
-    else if (m.type === "outside") { S.outside = m.on; drawRunning(); }
+    else if (m.type === "outside") { S.outside = m.on; drawRunning(); drawKit(); }
   };
   es.onerror = () => { $("status").textContent = "Lost the lab server. Retrying."; };
 }

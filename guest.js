@@ -2,7 +2,7 @@
 // Keeps the local Instant Wallet, its browser and Trainspotter running, and talks
 // to the host in JSON lines: events out on stdout, commands in on stdin.
 //
-// Out: {type:"stop"|"broke"|"req"|"frame"|"running"|"status"|"reply", ...}
+// Out: {type:"stop"|"broke"|"req"|"frame"|"running"|"kit"|"status"|"reply", ...}
 // In:  {cmd:"tap"|"type"|"key"|"scroll"|"goto"|"reload"|"back"|"eval"|"update"|"restart", ...}
 //
 // No proxy and no decryption here: Trainspotter reads packet headers inside, the
@@ -16,7 +16,7 @@ const { chromium } = require("playwright");
 
 const HOME = process.env.HOME;
 const LAB = path.join(HOME, "lab");
-const IW = path.join(HOME, "instant-wallet");
+const IW = process.env.IW_DIR || path.join(HOME, "instant-wallet");
 const DATA = path.join(HOME, ".instantwallet-local");
 const PROFILE = path.join(LAB, "wallet-profile");
 const CRED = path.join(PROFILE, "instant-passkey.json");
@@ -87,9 +87,9 @@ async function startWallet({ update = false } = {}) {
 }
 
 // lines that look like trouble in the wallet's own logs
+const files = { "run-local": path.join(LAB, "out", "run-local.log"), next: path.join(DATA, "next.log"), run: path.join(DATA, "run.log"),
+  indexer: path.join(DATA, "indexer.log"), sim: path.join(DATA, "sim.log"), proxy: path.join(DATA, "proxy.log") };
 function tailLogs() {
-  const files = { "run-local": path.join(LAB, "out", "run-local.log"), next: path.join(DATA, "next.log"), run: path.join(DATA, "run.log"),
-    indexer: path.join(DATA, "indexer.log"), sim: path.join(DATA, "sim.log"), proxy: path.join(DATA, "proxy.log") };
   const at = {};
   const bad = /error|No external traffic|ECONN|ENOTFOUND|EAI_AGAIN|fetch failed|unhandled|refused|timed? ?out|\b5\d\d\b/i;
   setInterval(() => {
@@ -106,8 +106,9 @@ function tailLogs() {
 }
 
 // what is running in the box: listening ports and their programs
+let rows = [];
 function running() {
-  const rows = [];
+  rows = [];
   for (const l of sh("lsof -iTCP -sTCP:LISTEN -nP 2>/dev/null").split("\n").slice(1)) {
     const f = l.trim().split(/\s+/); if (f.length < 9) continue;
     const port = (f[8] || "").split(":").pop();
@@ -116,6 +117,99 @@ function running() {
   }
   out({ type: "running", rows, wallet: sh(`cd ${IW} && git log --oneline -1`).trim().slice(0, 80), node: NODE_URL,
     noext: fs.existsSync(path.join(DATA, "no-external.json")) });
+}
+
+
+// ── the kit: each tool the wallet stands on, whether it is up, and how it is set ──
+// a key in an address or a log line is never shown
+const mask = (s) => String(s).replace(/\/v2\/[^\s/?#"']+/g, "/v2/…").replace(/((?:api[_-]?key|token|secret)=)[^\s&"']+/gi, "$1…");
+const ask = (url, o = {}) => fetch(url, { ...o, signal: AbortSignal.timeout(4000) }).then((r) => r.json()).catch(() => null);
+const rpc = (method, params = []) => !NODE_URL ? Promise.resolve(undefined) :
+  ask(NODE_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) })
+    .then((j) => (j && "result" in j ? j.result : undefined));
+const listens = (port) => rows.some((r) => r.port === String(port));
+const commit = (dir) => sh(`git -C ${dir} log -1 --format='%h %cs' 2>/dev/null`).trim();
+const size = (f) => { try { const b = fs.statSync(f).size; return b > 1 << 20 ? `${(b / (1 << 20)).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`; } catch { return ""; } };
+// the settings a running program was started with (its environment), by a word in its command line
+function settings(pattern, keys) {
+  const pid = sh(`pgrep -f '${pattern}' | head -1`).trim(); if (!pid) return {};
+  const o = {}; for (const m of sh(`ps eww -o command= -p ${pid}`).matchAll(/(?:^|\s)([A-Z][A-Z0-9_]*)=(\S*)/g)) if (keys.test(m[1])) o[m[1]] = mask(m[2]);
+  return o;
+}
+const hex = (h) => (typeof h === "string" ? parseInt(h, 16) : NaN);
+const NETS = { 1: "Ethereum", 10: "Optimism", 100: "Gnosis", 8453: "Base", 42161: "Arbitrum" };
+
+let slow = { at: 0 };   // what a node is doesn't change by the minute: asked every 5
+async function nodeItem() {
+  if (!NODE_URL) return { id: "node", name: "Node", what: "your own Ethereum node", state: "none", facts: [["Set", "no NODE_URL"]] };
+  const [head, syncing, peers] = await Promise.all([rpc("eth_getBlockByNumber", ["latest", false]), rpc("eth_syncing"), rpc("net_peerCount")]);
+  if (!head) return { id: "node", name: "Node", what: "your own Ethereum node, outside the box", state: "down", facts: [["Address", NODE_URL], ["Answer", "none from inside the box"]] };
+  if (Date.now() - slow.at > 300000) {
+    const [client, chain, trace, old] = await Promise.all([rpc("web3_clientVersion"), rpc("eth_chainId"),
+      rpc("debug_traceCall", [{ to: "0x0000000000000000000000000000000000000000" }, "latest", { tracer: "callTracer" }]),
+      rpc("eth_getBalance", ["0x0000000000000000000000000000000000000000", "0x1"])]);
+    slow = { at: Date.now(), client, chain: hex(chain), trace: trace !== undefined, old: old !== undefined };
+  }
+  const age = Math.round(Date.now() / 1000 - hex(head.timestamp));
+  const light = /helios|colibri|light/i.test(slow.client || "");
+  return { id: "node", name: "Node", what: "your own Ethereum node, outside the box", state: age > 300 || syncing ? "behind" : "up", facts: [
+    ["Address", NODE_URL], ["Program", slow.client || "won't say"], ["Kind", light ? "light client" : "full node"],
+    ["Network", `${NETS[slow.chain] || "network"} (${slow.chain})`], ["Block", `${hex(head.number).toLocaleString("en-US")}, ${age}s old`],
+    ["In step", syncing ? "no, still catching up" : "yes"], peers !== undefined && ["Peers", String(hex(peers))],
+    ["Tracing (debug_traceCall)", slow.trace ? "on: the simulator can use it" : "OFF: the simulator can't use this node"],
+    ["Old history", slow.old ? "kept (archive)" : "not kept: ETH moves in Activity need an archive node"]].filter(Boolean) };
+}
+// The relay pays the gas for a send. Its key is in the wallet's web/.env.local and stays there: a child process reads
+// it and prints only the address. Its balance is read from your node, so looking at it reaches nobody else.
+let relayAddr = "";
+async function relayItem() {
+  const base = { id: "relay", name: "Relay", what: "pays the gas for a send; each send's fee pays it back" };
+  if (!relayAddr) relayAddr = sh(`cd ${path.join(IW, "web")} && node -e 'const k=(require("fs").readFileSync(".env.local","utf8").match(/^RELAYER_PRIVATE_KEY=[\\x22\\x27]?(0x[0-9a-fA-F]{64})/m)||[])[1]; if(k) console.log(require("viem/accounts").privateKeyToAccount(k).address)' 2>/dev/null`).trim();
+  if (!relayAddr) return { ...base, state: "none", facts: [["Here", "not made. A send stops at \"Make your relay\" (the wallet's Settings → Your relay)."]] };
+  const wei = await rpc("eth_getBalance", [relayAddr, "latest"]);
+  const eth = wei === undefined ? null : Number(BigInt(wei)) / 1e18;
+  return { ...base, state: eth === null ? "down" : eth > 0 ? "up" : "empty", log: "next", facts: [["Address", relayAddr],
+    ["Ethereum", eth === null ? "your node didn't answer" : eth > 0 ? `${eth.toFixed(5)} ETH` : "0 ETH: send it about $5 of ETH and it can pay for sends"],
+    ["Other networks", "not read: no node of yours there"], ["Key", "in the wallet's web/.env.local, in the box only"]] };
+}
+async function kit() {
+  const [node, ixNode, ixStatus] = await Promise.all([nodeItem().catch(() => null), ask("http://127.0.0.1:4100/node"), ask("http://127.0.0.1:4100/status")]);
+  const items = []; if (node) items.push(node);
+  const noext = (() => { try { return JSON.parse(fs.readFileSync(path.join(DATA, "no-external.json"), "utf8")); } catch { return null; } })();
+  const fact = (o) => Object.entries(o).map(([k, v]) => [k, v]);
+
+  const w = settings("next-server|next start", /^(INDEXER_URL|SIM_URL|KV_FILE|CLEAR_\w+|WEDGIE_CLEAR_DIR)$/);
+  items.push({ id: "wallet", name: "Wallet", what: "Instant Wallet, built and served in the box", state: listens(3000) ? "up" : "down", log: "next", facts: [
+    ["Address", `${SITE} (:443 → :3000)`], ["Code", commit(IW)],
+    ["No external traffic", noext ? `on; your nodes: ${Object.entries(noext.nodes || {}).map(([c, u]) => `${NETS[c] || c} ${mask(u)}`).join(", ") || "none"}` : "OFF: networks without a node go to Alchemy"],
+    ...fact(w)] });
+
+  const ix = settings("src/main.ts", /^(RPC_URL_\d+|LOGS_URL_\d+|MAX_WALLETS)$/);
+  const wallets = (ixStatus?.chains || []).flatMap((c) => c.wallets.map((x) => ({ ...x, chain: c.name })));
+  items.push({ id: "indexer", name: "Indexer", what: "balances, coins, prices and transfers, read from your node", state: ixStatus ? "up" : "down", log: "indexer", facts: [
+    ["Address", "http://127.0.0.1:4100"], ["Code", commit(path.join(DATA, "iw-indexer"))],
+    ixNode && ["Reads", Object.entries(ixNode.nodes || {}).map(([c, u]) => `${NETS[c] || c}: ${u}`).join(", ") || "no node"],
+    ixStatus && ["Wallets watched", wallets.length ? wallets.map((x) => `${x.wallet.slice(0, 8)}… on ${x.chain}: ${x.done ? "history done" : `back to block ${x.backTo}`}`).join("; ") : "none yet"],
+    ["Database", size(path.join(DATA, "indexer.db"))], ...fact(ix)].filter((f) => f && f[1]) });
+
+  const sm = settings("node server.ts", /^(RPC_\d+|PRICES_URL|NO_EXTERNAL_FILE)$/);
+  const simKey = sh("pgrep -f 'node server.ts' | head -1 | xargs -I{} ps eww -o command= -p {} | grep -c ALCHEMY_API_KEY=").trim() === "1";
+  items.push({ id: "sim", name: "Simulator", what: "what a transaction moves, before you sign it", state: listens(8645) ? "up" : "down", log: "sim", facts: [
+    ["Address", "http://127.0.0.1:8645"], ["Code", commit(path.join(DATA, "iw-sim"))], ...fact(sm),
+    ["Alchemy key", !simKey ? "none" : sm.NO_EXTERNAL_FILE ? "has one; not used while No external traffic is on" : "has one, and nothing here stops it being used"]].filter((f) => f[1]) });
+
+  items.push(await relayItem());
+  const words = ["clear-signing-erc7730-registry", "clear-descriptors", "wedgie-clear"].map((d) => [d, sh(`git -C ${path.join(DATA, d)} log -1 --format=%cs 2>/dev/null`).trim()]);
+  items.push({ id: "words", name: "Transaction words", what: "what a transaction says in plain words (clear signing), from your own copies", state: words.every((x) => x[1]) ? "up" : words.some((x) => x[1]) ? "behind" : "none",
+    log: "run-local", facts: words.map(([d, when]) => [d, when ? `copy from ${when}` : "missing: read from GitHub instead"]) });
+
+  const ts = sh("pgrep -x trainspotter | head -1").trim();
+  items.push({ id: "trainspotter", name: "Trainspotter", what: "the watcher inside the box: every connection and the program that made it", state: ts ? "up" : "down", facts: [["Process", ts ? `pid ${ts}` : "not running"]] });
+
+  items.push({ id: "light", name: "Light client", what: "checks the node's answers against proofs", state: "none", facts: [
+    ["Here", "not running. The wallet has one in the browser (Colibri), but its proofs come from colibri-proof.tech, not from you."]] });
+  items.push({ id: "apps", name: "Apps", what: "Earn, Borrow, Stake", state: "none", facts: [["Here", "not local. They load from instant-wallet-apps.vercel.app."]] });
+  out({ type: "kit", items });
 }
 
 // ── the browser ────────────────────────────────────────────────────────
@@ -213,6 +307,14 @@ const cmds = {
   async update() { if (await startWallet({ update: true })) await startBrowser(); },
   async restart() { if (await startWallet()) await startBrowser(); },
   async sh({ c }) { return sh(c).slice(0, 8000); },
+  // the end of one of the kit's logs (names: the keys of `files`)
+  async log({ name, lines = 200 }) {
+    const f = files[name]; if (!f) throw new Error(`no log ${name}`);
+    let size; try { size = fs.statSync(f).size; } catch { return ""; }
+    const fd = fs.openSync(f, "r"); const buf = Buffer.alloc(Math.min(size, 128 << 10));
+    fs.readSync(fd, buf, 0, buf.length, size - buf.length); fs.closeSync(fd);
+    return mask(buf.toString("utf8").split("\n").slice(-lines - 1).join("\n").replace(/\x1b\[[0-9;]*m/g, ""));
+  },
 };
 
 // touches run one after another, in the order they came; the rest may overlap
@@ -237,6 +339,8 @@ process.on("unhandledRejection", (e) => broke("lab", `guest.js: ${e && e.message
   trainspotter();
   tailLogs();
   setInterval(running, 5000);
+  const kitSafe = () => kit().catch((e) => broke("lab", `kit: ${e.message}`));
+  setInterval(kitSafe, 15000); setTimeout(kitSafe, 3000);
   if (await startWallet({ update: process.env.IW_UPDATE === "1" })) await startBrowser();
   running();
 })();

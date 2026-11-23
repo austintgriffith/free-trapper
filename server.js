@@ -25,7 +25,7 @@ const TOKEN = fs.readFileSync(tokenFile, "utf8").trim();
 const logf = fs.createWriteStream(path.join(OUT, "events.jsonl"), { flags: "a" });
 
 // ── state ──────────────────────────────────────────────────────────────
-const S = { status: "Starting", since: Date.now(), stops: {}, broke: [], reqs: {}, running: null, frame: null, vm: VM, node: NODE_URL };
+const S = { status: "Starting", since: Date.now(), stops: {}, broke: [], reqs: {}, running: null, kit: null, frame: null, vm: VM, node: NODE_URL };
 const subs = new Set();
 const send = (o) => { const b = `data: ${JSON.stringify(o)}\n\n`; for (const r of subs) r.write(b); };
 
@@ -96,6 +96,7 @@ function connect() {
   readline.createInterface({ input: guest.stdout, crlfDelay: Infinity }).on("line", (line) => {
     let m; try { m = JSON.parse(line); } catch { return; }
     if (m.type === "frame") { S.frame = m; return send({ type: "frame", jpg: m.jpg, w: m.w, h: m.h, url: m.url }); }
+    if (m.type === "kit") { S.kit = m.items; return send({ type: "kit", items: m.items }); }
     if (m.type !== "running") logf.write(line + "\n");
     if (m.type === "stop") return stop({ ...m.ev });
     if (m.type === "broke") return addBroke(m);
