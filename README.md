@@ -29,6 +29,18 @@ The page is on port 8899, home network only, with a token in the address.
 No proxy and no decryption. For the full body of every request, use
 [crops-lab](https://github.com/austintgriffith/crops-lab).
 
+## 🧔 Your kit
+
+The top of the page lists each tool the wallet stands on, whether it is up, and how it is set:
+
+- **Node:** its program, network, newest block, peers, and whether it traces and keeps old history.
+- **Wallet, Indexer, Simulator:** address, code version, settings, and a Log button.
+- **Relay:** its address and its ETH, read from your node.
+- **Transaction words, Trainspotter, the outside watcher.**
+- **Not in the kit yet:** a light client of your own, local apps.
+
+Keys in addresses and log lines are hidden. Looking at the kit asks only your node and the box itself.
+
 ## 🦫 The lists
 
 - 🪤 **Leaks:** anything that is not your node, the box, or macOS's own Apple traffic.
@@ -47,8 +59,8 @@ curl -s -X POST ${URL}cmd -d '{"cmd":"click","name":"Apps"}'
 ```
 
 Commands: `tap {x,y}`, `touch {phase,x,y}`, `click {name}`, `fill {placeholder,text}`, `type {text}`, `key {key}`,
-`scroll {dy}`, `goto {url}`, `back`, `reload`, `text`, `eval {js}`, `tabs`, `tab {i}`, `sh {c}`, `restart`,
-`update`, `clear`.
+`scroll {dy}`, `goto {url}`, `back`, `reload`, `text`, `eval {js}`, `tabs`, `tab {i}`, `sh {c}`, `log {name}`,
+`restart`, `update`, `clear`.
 
 ## 🛖 What it needs
 
