@@ -201,7 +201,7 @@ async function kit() {
 
   items.push(await relayItem());
   const words = ["clear-signing-erc7730-registry", "clear-descriptors", "wedgie-clear"].map((d) => [d, sh(`git -C ${path.join(DATA, d)} log -1 --format=%cs 2>/dev/null`).trim()]);
-  items.push({ id: "words", name: "Transaction words", what: "what a transaction says in plain words (clear signing), from your own copies", state: words.every((x) => x[1]) ? "up" : words.some((x) => x[1]) ? "behind" : "none",
+  items.push({ id: "words", name: "Clear Signing", what: "what a transaction says in plain words, from your own copies", state: words.every((x) => x[1]) ? "up" : words.some((x) => x[1]) ? "behind" : "none",
     log: "run-local", facts: words.map(([d, when]) => [d, when ? `copy from ${when}` : "missing: read from GitHub instead"]) });
 
   const ts = sh("pgrep -x trainspotter | head -1").trim();
