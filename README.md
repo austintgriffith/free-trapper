@@ -1,4 +1,4 @@
-# Free Trapper
+# 🦫 Free Trapper
 
 Named for the free trappers: mountain men who worked for no company and carried everything they needed.
 
