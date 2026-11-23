@@ -1,0 +1,74 @@
+# CROPS box
+
+The local [Instant Wallet](https://github.com/clawdbotatg/instant-wallet) in a macOS VM that stays up. One page
+shows the wallet (you can tap it), every host it reaches, and what broke. It's how we find what the wallet leaks
+and fix it in the wallet.
+
+CROPS: Censorship resistance, Open source, Privacy, Security.
+
+```
+./box up        start the box and the page (IW_UPDATE=1 pulls the wallet's newest code first)
+./box url       the page's address
+./box down      stop it (the box's disk is kept)
+./box reset     delete the box; the next up starts clean
+./box log       follow the server's log
+```
+
+The page is on port 8899, home network only, with a token in the address.
+
+## What watches
+
+- **Inside:** [Trainspotter](https://github.com/austintgriffith/trainspotter). The host name and the program that
+  made each connection.
+- **Outside:** tcpdump on the VM's bridge. A connection Trainspotter missed shows as "seen outside only".
+- **The page's requests:** the browser reports each one with its path and body, so a leak shows what it carried.
+- **What broke:** page errors, failed and blocked requests, and error lines from the wallet's own logs.
+
+No proxy and no decryption. For the full body of every request, use
+[crops-lab](https://github.com/austintgriffith/crops-lab).
+
+## The lists
+
+- **Leaks:** anything that is not your node, the box, or macOS's own Apple traffic.
+- **Allowed:** your node (`NODE_URL`) and the box's own network.
+- **The Mac itself:** macOS calling Apple. Not the wallet.
+
+Clear empties the lists, so you can do one thing and see only what it caused.
+
+## Driving it without the page
+
+```
+URL=$(./box url)
+curl -s ${URL}state                                   # everything as JSON
+curl -s ${URL}frame.jpg > shot.jpg                    # what the wallet shows
+curl -s -X POST ${URL}cmd -d '{"cmd":"click","name":"Apps"}'
+```
+
+Commands: `tap {x,y}`, `touch {phase,x,y}`, `click {name}`, `fill {placeholder,text}`, `type {text}`, `key {key}`,
+`scroll {dy}`, `goto {url}`, `back`, `reload`, `text`, `eval {js}`, `tabs`, `tab {i}`, `sh {c}`, `restart`,
+`update`, `clear`.
+
+## What it needs
+
+- A Mac with [tart](https://tart.run) and passwordless tcpdump:
+  `echo "$USER ALL=(root) NOPASSWD: /usr/sbin/tcpdump" | sudo tee /etc/sudoers.d/crops-tcpdump`
+- The VM image `crops-warm-instant-local`: a macOS VM with the wallet built in it and a test passkey. crops-lab
+  makes it (`WALLET=instant ./lab warm`, then the local copy built inside).
+- A Trainspotter binary beside `box`:
+  `GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -o trainspotter ./cmd/trainspotter` in its repo.
+- Your own Ethereum node: `NODE_URL=http://…:8545 ./box up`.
+
+## Files
+
+| File | Runs | Does |
+|---|---|---|
+| `box` | host | starts the VM, ships the files, starts the server |
+| `server.js` | host | the pipe to the VM, the outside recording, the page |
+| `guest.js` | VM | the wallet's servers, the browser, Trainspotter |
+| `page.html` | your browser | the wallet, the lists |
+
+## Not built yet
+
+- Sealed mode: the box can reach only your node, and any other attempt fails.
+
+The wallet in the box is a test wallet with a virtual passkey. Never a real one.

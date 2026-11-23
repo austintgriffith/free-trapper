@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# box — a box that stays up: the local Instant Wallet in a macOS VM, a browser we
+# can both use, Trainspotter inside, a packet recording outside, and one page that
+# shows the wallet, every stop it reaches and what broke.
+#
+#   ./box up        start the box and the page (first time: clones the wallet image)
+#   ./box down      stop the page and the box (the box's disk is kept)
+#   ./box reset     delete the box; the next `up` starts from a clean image
+#   ./box url       print the page's address
+#   ./box log       follow the lab server's log
+#
+# env: VM (crops-live), FROM (crops-warm-instant-local), NODE_URL (your node), PORT (8899), IW_UPDATE=1 (pull the wallet's code first)
+set -euo pipefail
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+VM="${VM:-crops-live}"
+FROM="${FROM:-crops-warm-instant-local}"
+NODE_URL="${NODE_URL:-http://192.168.68.79:8545}"
+PORT="${PORT:-8899}"
+OUT="$DIR/out"; mkdir -p "$OUT"
+export PATH="/opt/homebrew/bin:$PATH"
+
+exists()  { tart list --quiet --source local 2>/dev/null | awk -v n="$1" '$0==n{f=1} END{exit !f}'; }
+running() { tart list 2>/dev/null | awk -v n="$1" '$1=="local" && $2==n && $NF=="running"{f=1} END{exit !f}'; }
+say() { printf '[%s] %s\n' "$(date '+%T')" "$*" >&2; }
+
+stop_server() { [[ -f "$OUT/server.pid" ]] && kill "$(cat "$OUT/server.pid")" 2>/dev/null || true; rm -f "$OUT/server.pid"; pkill -f "tcpdump -Z $USER -i bridge100 -l" 2>/dev/null || true; }
+
+up() {
+  [[ -x "$DIR/trainspotter" ]] || { say "no trainspotter binary here (build it from the trainspotter repo: GOOS=darwin GOARCH=arm64 go build ./cmd/trainspotter)"; exit 1; }
+  if ! exists "$VM"; then
+    exists "$FROM" || { say "no image $FROM"; exit 1; }
+    say "cloning $FROM -> $VM"; tart clone "$FROM" "$VM"
+  fi
+  if ! running "$VM"; then
+    say "starting $VM"; nohup tart run --no-graphics "$VM" </dev/null >"$OUT/tart.log" 2>&1 &
+  fi
+  say "waiting for the box"
+  local i; for i in $(seq 1 120); do tart exec "$VM" true >/dev/null 2>&1 && break; sleep 5; done
+  tart exec "$VM" true >/dev/null 2>&1 || { say "the box did not answer"; exit 1; }
+  local ip; ip="$(tart ip "$VM" --wait 60 2>/dev/null || true)"; say "box address: ${ip:-unknown}"
+  # no proxy in this box: packets go straight out, so Trainspotter and the outside recording see the real thing
+  tart exec "$VM" bash -c 'networksetup -listallnetworkservices | tail -n +2 | sed "s/^\*//" | while read -r s; do
+      networksetup -setwebproxystate "$s" off; networksetup -setsecurewebproxystate "$s" off; done 2>/dev/null
+    defaults delete com.google.Chrome ProxyMode 2>/dev/null; defaults delete com.google.Chrome ProxyServer 2>/dev/null; true'
+  say "shipping the lab's files"
+  tar cf - -C "$DIR" guest.js trainspotter | tart exec -i "$VM" bash -c 'mkdir -p ~/lab/live ~/lab/out && cd ~/lab/live && tar xf - --no-same-owner && chmod +x trainspotter && pkill -f live/guest.js; true'
+  stop_server
+  VM="$VM" GUEST_IP="$ip" NODE_URL="$NODE_URL" PORT="$PORT" IW_UPDATE="${IW_UPDATE:-}" nohup node "$DIR/server.js" </dev/null >>"$OUT/server.log" 2>&1 &
+  echo $! > "$OUT/server.pid"
+  sleep 2; url
+}
+url() { echo "http://$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || hostname):$PORT/$(cat "$OUT/token")/"; }
+down() {
+  stop_server
+  if running "$VM"; then
+    say "stopping $VM"; tart exec "$VM" sh -c 'sync; sync; sudo -n /sbin/shutdown -h now' >/dev/null 2>&1 || true
+    local i; for i in $(seq 1 45); do running "$VM" || break; sleep 2; done
+    running "$VM" && tart stop "$VM" || true
+  fi
+}
+case "${1:-}" in
+  up) up ;; down) down ;; url) url ;;
+  reset) down; exists "$VM" && tart delete "$VM"; say "deleted $VM" ;;
+  log) tail -f "$OUT/server.log" ;;
+  *) sed -n '2,13p' "$0"; exit 2 ;;
+esac

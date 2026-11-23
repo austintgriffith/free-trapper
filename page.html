@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CROPS box</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1b1b1a; --dim:#6d6c68; --line:#e2e0d9; --red:#c62828; --green:#1f7a3a; --amber:#9a6700; --blue:#1d5fa8; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#141413; --card:#1e1e1c; --ink:#eceae4; --dim:#9a988f; --line:#33322e; --red:#ff6b61; --green:#5fca7d; --amber:#e3b341; --blue:#79b4f5; } }
+  :root[data-theme="dark"] { --bg:#141413; --card:#1e1e1c; --ink:#eceae4; --dim:#9a988f; --line:#33322e; --red:#ff6b61; --green:#5fca7d; --amber:#e3b341; --blue:#79b4f5; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.4 -apple-system, system-ui, sans-serif; }
+  header { padding:12px 16px; display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; border-bottom:1px solid var(--line); }
+  header b { font-size:16px; }
+  #status { color:var(--dim); }
+  .wrap { display:flex; gap:16px; padding:16px; align-items:flex-start; flex-wrap:wrap; }
+  .phone { flex:0 0 auto; width:min(390px, calc(100vw - 32px)); }
+  .phone img { width:100%; display:block; border:1px solid var(--line); border-radius:12px; background:var(--card); min-height:300px; cursor:pointer; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-user-drag:none; -webkit-touch-callout:none; }
+  .bar { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .bar input { flex:1; min-width:120px; }
+  button, input { font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:7px 10px; }
+  button { cursor:pointer; }
+  #url { color:var(--dim); font-size:12px; margin-top:6px; word-break:break-all; }
+  .side { flex:1 1 380px; min-width:0; display:flex; flex-direction:column; gap:16px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  h2 { margin:0 0 8px; font-size:14px; display:flex; gap:8px; align-items:baseline; }
+  h2 small { color:var(--dim); font-weight:400; }
+  h2 button { margin-left:auto; padding:3px 9px; font-size:12px; }
+  .row { display:grid; grid-template-columns:64px 1fr auto; gap:8px; padding:5px 0; border-top:1px solid var(--line); align-items:baseline; }
+  .row:first-of-type { border-top:0; }
+  .tag { font-size:11px; font-weight:700; letter-spacing:.03em; }
+  .leak .tag { color:var(--red); } .node .tag { color:var(--green); } .home .tag, .box .tag, .os .tag { color:var(--dim); } .lookup .tag { color:var(--amber); }
+  .host { min-width:0; overflow-wrap:anywhere; }
+  .sub { color:var(--dim); font-size:12px; overflow-wrap:anywhere; }
+  .n { color:var(--dim); font-size:12px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .new { animation:flash 2s ease-out; }
+  @keyframes flash { from { background:color-mix(in srgb, var(--amber) 30%, transparent); } to { background:transparent; } }
+  .empty { color:var(--dim); }
+  .where { color:var(--blue); font-size:12px; white-space:nowrap; }
+  .brow { display:grid; grid-template-columns:110px 1fr; gap:8px; padding:5px 0; border-top:1px solid var(--line); }
+  .brow:first-of-type { border-top:0; }
+  .mono { font:12px/1.35 ui-monospace, Menlo, monospace; overflow-wrap:anywhere; }
+  .scroll { max-height:340px; overflow:auto; }
+  .big { font-size:22px; font-weight:700; } .big.red { color:var(--red); } .big.green { color:var(--green); }
+</style>
+</head>
+<body>
+<header><b>CROPS box</b><span id="status">Connecting</span><span id="meta" class="sub"></span></header>
+<div class="wrap">
+  <div class="phone">
+    <img id="screen" alt="The wallet in the box" tabindex="0">
+    <div id="url"></div>
+    <div class="bar">
+      <button data-cmd="back">Back</button><button data-cmd="reload">Reload</button><button data-goto="/">Home</button>
+      <button data-scroll="-400">Up</button><button data-scroll="400">Down</button>
+    </div>
+    <div class="bar"><input id="text" placeholder="Type into the wallet" autocapitalize="off" autocomplete="off"><button id="sendtext">Type</button><button data-key="Enter">Enter</button><button data-key="Backspace">⌫</button></div>
+    <div class="bar"><button id="restart">Restart wallet</button><button id="update">Update wallet</button></div>
+  </div>
+  <div class="side">
+    <section><h2>Leaks <small id="leaksum"></small><button id="clear">Clear</button></h2><div id="leaks"></div></section>
+    <section><h2>Allowed <small>your node, and inside the box</small></h2><div id="ok"></div></section>
+    <section><h2>The Mac itself <small>macOS in the box calling Apple; not the wallet</small></h2><div id="os" class="scroll"></div></section>
+    <section><h2>What broke <small id="brokesum"></small></h2><div id="broke" class="scroll"></div></section>
+    <section><h2>What's running <small id="runsum"></small></h2><div id="running"></div></section>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const base = location.pathname.replace(/\/?$/, "/");
+let S = { stops: {}, broke: [], reqs: {} }, fw = 390, fh = 844;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ago = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? s + "s" : s < 3600 ? Math.round(s / 60) + "m" : Math.round(s / 3600) + "h"; };
+const post = (c) => fetch(base + "cmd", { method: "POST", body: JSON.stringify(c) }).then((r) => r.json()).catch(() => ({}));
+
+function stopRow(s, fresh) {
+  const cls = s.kind === "lookup" ? "lookup" : s.verdict;
+  const tag = s.kind === "lookup" ? "LOOKUP" : { leak: "LEAK", node: "NODE", home: "HOME", box: "BOX", os: "MAC" }[s.verdict];
+  const name = s.host || `${s.ip}:${s.port}`;
+  const req = S.reqs[s.host] || S.reqs[`${s.host}:${s.port}`];
+  const bits = [s.proc || (s.inside ? "program not known" : ""), s.actor && `run by ${s.actor}`, s.host && s.kind !== "lookup" && `${s.ip}:${s.port}`,
+    !s.host && s.kind !== "lookup" && "name hidden", s.inside && s.outside && "seen outside too", !s.inside && "seen outside only"].filter(Boolean);
+  const carried = req ? `<div class="sub mono">${req.samples.slice(0, 2).map((x) => esc(`${x.method} ${x.path} ${x.body}`.slice(0, 160))).join("<br>")}</div>` : "";
+  return `<div class="row ${cls} ${fresh ? "new" : ""}"><span class="tag">${tag}</span><span class="host">${esc(name)}<div class="sub">${esc(bits.join(" · "))}</div>${carried}</span><span class="n">${s.n}× · ${ago(s.last)}</span></div>`;
+}
+let freshKey = "";
+function draw() {
+  const all = Object.values(S.stops).sort((a, b) => b.last - a.last);
+  const mac = all.filter((s) => s.verdict === "os"), rest = all.filter((s) => s.verdict !== "os");
+  const leaks = rest.filter((s) => s.verdict === "leak" && (s.kind !== "lookup" || !rest.some((c) => c.kind === "conn" && c.host === s.host))), ok = rest.filter((s) => s.verdict !== "leak");
+  $("os").innerHTML = mac.length ? mac.map((s) => stopRow(s, false)).join("") : `<div class="empty">Nothing yet</div>`;
+  const hosts = new Set(leaks.filter((s) => s.kind !== "lookup").map((s) => s.host || s.ip));
+  $("leaks").innerHTML = leaks.length ? leaks.map((s) => stopRow(s, s.key === freshKey)).join("") : `<div class="big green">None</div><div class="sub">Since ${new Date(S.since || Date.now()).toLocaleTimeString()}</div>`;
+  $("leaksum").textContent = hosts.size ? `${hosts.size} outside host${hosts.size > 1 ? "s" : ""}` : "";
+  $("ok").innerHTML = ok.length ? ok.map((s) => stopRow(s, false)).join("") : `<div class="empty">Nothing yet</div>`;
+  freshKey = "";
+}
+function drawBroke() {
+  const b = S.broke.slice(-150).reverse();
+  $("brokesum").textContent = S.broke.length ? `${S.broke.length}` : "";
+  $("broke").innerHTML = b.length ? b.map((x) => `<div class="brow"><span class="where">${esc(x.where)} · ${ago(x.t)}${x.n > 1 ? ` · ${x.n}×` : ""}</span><span class="mono">${esc(x.text)}</span></div>`).join("") : `<div class="empty">Nothing</div>`;
+}
+function drawRunning() {
+  const r = S.running; if (!r) return;
+  $("runsum").textContent = `${r.rows.length} listening`;
+  $("meta").textContent = `${r.wallet || ""} · node ${r.node || "none"} · No external traffic: ${r.noext ? "on" : "off"}${S.outside ? " · outside recording on" : " · NO outside recording"}`;
+  $("running").innerHTML = r.rows.map((x) => `<div class="row box"><span class="tag">:${esc(x.port)}</span><span class="host">${esc(x.name)}<div class="sub mono">${esc(x.cmd)}</div></span><span class="n">pid ${esc(x.pid)}</span></div>`).join("");
+}
+function listen() {
+  const es = new EventSource(base + "events");
+  es.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === "hello") { const st = {}; for (const [k, v] of Object.entries(m.S.stops || {})) st[k] = v; S = { ...m.S, stops: st }; $("status").textContent = S.status; draw(); drawBroke(); drawRunning(); }
+    else if (m.type === "frame") { $("screen").src = "data:image/jpeg;base64," + m.jpg; fw = m.w; fh = m.h; $("url").textContent = m.url; }
+    else if (m.type === "stop") { if (!S.stops[m.s.key]) freshKey = m.s.key; S.stops[m.s.key] = m.s; draw(); }
+    else if (m.type === "req") { S.reqs[m.r.host] = m.r; }
+    else if (m.type === "broke") { if (!m.again) S.broke.push(m.b); else S.broke[S.broke.length - 1] = m.b; drawBroke(); }
+    else if (m.type === "status") $("status").textContent = m.text;
+    else if (m.type === "running") { S.running = m.r; drawRunning(); }
+    else if (m.type === "outside") { S.outside = m.on; drawRunning(); }
+  };
+  es.onerror = () => { $("status").textContent = "Lost the lab server. Retrying."; };
+}
+// taps, scroll and keys go to the wallet in the box
+const scr = $("screen");
+const at = (e) => { const r = scr.getBoundingClientRect(); return { x: Math.round((e.clientX - r.left) * fw / r.width), y: Math.round((e.clientY - r.top) * fh / r.height) }; };
+// a finger on the picture is a finger on the wallet: tap, drag a sheet down, scroll
+let down = false, lastMove = 0;
+scr.draggable = false;
+scr.addEventListener("dragstart", (e) => e.preventDefault());
+scr.addEventListener("contextmenu", (e) => e.preventDefault());
+scr.addEventListener("pointerdown", (e) => { e.preventDefault(); down = true; scr.setPointerCapture(e.pointerId); scr.focus({ preventScroll: true }); post({ cmd: "touch", phase: "start", ...at(e) }); });
+scr.addEventListener("pointermove", (e) => { if (!down || Date.now() - lastMove < 30) return; lastMove = Date.now(); post({ cmd: "touch", phase: "move", ...at(e) }); });
+const lift = (e) => { if (!down) return; down = false; post({ cmd: "touch", phase: "move", ...at(e) }); post({ cmd: "touch", phase: "end" }); };
+scr.addEventListener("pointerup", lift);
+scr.addEventListener("pointercancel", lift);
+scr.addEventListener("wheel", (e) => { e.preventDefault(); const p = at(e); clearTimeout(scr._w); scr._d = (scr._d || 0) + e.deltaY; scr._w = setTimeout(() => { post({ cmd: "scroll", x: p.x, y: p.y, dy: Math.round(scr._d) }); scr._d = 0; }, 120); }, { passive: false });
+scr.addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); if (e.key.length === 1) post({ cmd: "type", text: e.key }); else post({ cmd: "key", key: e.key }); });
+document.querySelectorAll("[data-cmd]").forEach((b) => b.onclick = () => post({ cmd: b.dataset.cmd }));
+document.querySelectorAll("[data-goto]").forEach((b) => b.onclick = () => post({ cmd: "goto", url: b.dataset.goto }));
+document.querySelectorAll("[data-scroll]").forEach((b) => b.onclick = () => post({ cmd: "scroll", dy: Number(b.dataset.scroll) }));
+document.querySelectorAll("[data-key]").forEach((b) => b.onclick = () => post({ cmd: "key", key: b.dataset.key }));
+$("sendtext").onclick = () => { const t = $("text").value; if (t) post({ cmd: "type", text: t }); $("text").value = ""; };
+$("text").addEventListener("keydown", (e) => { if (e.key === "Enter") $("sendtext").click(); });
+$("clear").onclick = () => post({ cmd: "clear" });
+$("restart").onclick = () => post({ cmd: "restart" });
+$("update").onclick = () => post({ cmd: "update" });
+setInterval(() => { draw(); drawBroke(); }, 5000);
+listen();
+</script>
+</body>
+</html>
