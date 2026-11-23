@@ -35,8 +35,8 @@ function verdict(ip, host, proc) {
   if (/^192\.168\.64\./.test(ip)) return "box";           // the VM's own bridge (its DNS and gateway)
   if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|fe80:|f[cd])/i.test(ip)) return "home";
   if (/\.local$/.test(host || "")) return "home";
-  // macOS's own chatter (Apple, certificate checks): the Mac, not the wallet
-  if (!proc && (/^17\./.test(ip) || /(^|\.)(apple\.com|icloud\.com|apple-cloudkit\.com|mzstatic\.com|aaplimg\.com|cdn-apple\.com|apple\.news)$/.test(host || "") || /^ocsp\d*\./.test(host || ""))) return "os";
+  // macOS's own chatter (Apple, certificate checks, iCloud Private Relay's apple-relay.* hosts): the Mac, not the wallet
+  if (!proc && (/^17\./.test(ip) || /(^|\.)(apple\.com|icloud\.com|apple-cloudkit\.com|mzstatic\.com|aaplimg\.com|cdn-apple\.com|apple\.news)$/.test(host || "") || /^ocsp\d*\./.test(host || "") || /^apple-relay\./.test(host || ""))) return "os";
   return "leak";
 }
 
