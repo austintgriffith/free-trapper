@@ -237,16 +237,21 @@ async function watch(p) {
   await show(p);
 }
 
-// stream what the page looks like; only changed frames are sent
+// stream what the page looks like. Chromium gives a frame per change; at most 12 a second go to the host, and the
+// newest one always goes. (It was every 2nd frame: when the page went still on an odd one, the picture stayed a
+// frame behind, e.g. the balance grey and loading for good.)
+let held = null, heldTimer = null, lastSent = 0;
+const sendFrame = () => { heldTimer = null; if (!held) return; lastSent = Date.now(); out(held); held = null; };
 async function show(p) {
   page = p;
   try { if (cast) await cast.send("Page.stopScreencast").catch(() => {}); } catch {}
   cast = await ctx.newCDPSession(p);
   cast.on("Page.screencastFrame", (f) => {
-    out({ type: "frame", jpg: f.data, w: f.metadata.deviceWidth, h: f.metadata.deviceHeight, url: p.url() });
     cast.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
+    held = { type: "frame", jpg: f.data, w: f.metadata.deviceWidth, h: f.metadata.deviceHeight, url: p.url() };
+    if (!heldTimer) heldTimer = setTimeout(sendFrame, Math.max(0, 80 - (Date.now() - lastSent)));
   });
-  await cast.send("Page.startScreencast", { format: "jpeg", quality: 55, everyNthFrame: 2 }).catch(() => {});
+  await cast.send("Page.startScreencast", { format: "jpeg", quality: 55, everyNthFrame: 1 }).catch(() => {});
 }
 
 async function startBrowser() {
