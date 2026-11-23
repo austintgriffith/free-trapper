@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# box — a box that stays up: the local Instant Wallet in a macOS VM, a browser we
+# trapper — Free Trapper: a box that stays up: the local Instant Wallet in a macOS VM, a browser we
 # can both use, Trainspotter inside, a packet recording outside, and one page that
 # shows the wallet, every stop it reaches and what broke.
 #
-#   ./box up        start the box and the page (first time: clones the wallet image)
-#   ./box down      stop the page and the box (the box's disk is kept)
-#   ./box reset     delete the box; the next `up` starts from a clean image
-#   ./box url       print the page's address
-#   ./box log       follow the lab server's log
+#   ./trapper up        start the box and the page (first time: clones the wallet image)
+#   ./trapper down      stop the page and the box (the box's disk is kept)
+#   ./trapper reset     delete the box; the next `up` starts from a clean image
+#   ./trapper url       print the page's address
+#   ./trapper log       follow the lab server's log
 #
 # env: VM (crops-live), FROM (crops-warm-instant-local), NODE_URL (your node), PORT (8899), IW_UPDATE=1 (pull the wallet's code first)
 set -euo pipefail

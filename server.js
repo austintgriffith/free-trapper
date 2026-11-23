@@ -2,7 +2,7 @@
 // records the VM's traffic from outside (tcpdump on the bridge), and serves one
 // page: the wallet (live, clickable), every stop it reaches, and what broke.
 //
-//   VM=crops-live GUEST_IP=… NODE_URL=http://192.168.68.79:8545 node server.js   (./box up does this)
+//   VM=crops-live GUEST_IP=… NODE_URL=http://192.168.68.79:8545 node server.js   (./trapper up does this)
 //
 // Page: http://<this machine>:8899/<token>/   (token in out/token)
 const fs = require("fs");

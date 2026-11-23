@@ -1,4 +1,6 @@
-# CROPS box
+# Free Trapper
+
+Named for the free trappers: mountain men who worked for no company and carried everything they needed.
 
 The local [Instant Wallet](https://github.com/clawdbotatg/instant-wallet) in a macOS VM that stays up. One page
 shows the wallet (you can tap it), every host it reaches, and what broke. It's how we find what the wallet leaks
@@ -7,11 +9,11 @@ and fix it in the wallet.
 CROPS: Censorship resistance, Open source, Privacy, Security.
 
 ```
-./box up        start the box and the page (IW_UPDATE=1 pulls the wallet's newest code first)
-./box url       the page's address
-./box down      stop it (the box's disk is kept)
-./box reset     delete the box; the next up starts clean
-./box log       follow the server's log
+./trapper up        start the box and the page (IW_UPDATE=1 pulls the wallet's newest code first)
+./trapper url       the page's address
+./trapper down      stop it (the box's disk is kept)
+./trapper reset     delete the box; the next up starts clean
+./trapper log       follow the server's log
 ```
 
 The page is on port 8899, home network only, with a token in the address.
@@ -38,7 +40,7 @@ Clear empties the lists, so you can do one thing and see only what it caused.
 ## Driving it without the page
 
 ```
-URL=$(./box url)
+URL=$(./trapper url)
 curl -s ${URL}state                                   # everything as JSON
 curl -s ${URL}frame.jpg > shot.jpg                    # what the wallet shows
 curl -s -X POST ${URL}cmd -d '{"cmd":"click","name":"Apps"}'
@@ -54,15 +56,15 @@ Commands: `tap {x,y}`, `touch {phase,x,y}`, `click {name}`, `fill {placeholder,t
   `echo "$USER ALL=(root) NOPASSWD: /usr/sbin/tcpdump" | sudo tee /etc/sudoers.d/crops-tcpdump`
 - The VM image `crops-warm-instant-local`: a macOS VM with the wallet built in it and a test passkey. crops-lab
   makes it (`WALLET=instant ./lab warm`, then the local copy built inside).
-- A Trainspotter binary beside `box`:
+- A Trainspotter binary beside `trapper`:
   `GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -o trainspotter ./cmd/trainspotter` in its repo.
-- Your own Ethereum node: `NODE_URL=http://…:8545 ./box up`.
+- Your own Ethereum node: `NODE_URL=http://…:8545 ./trapper up`.
 
 ## Files
 
 | File | Runs | Does |
 |---|---|---|
-| `box` | host | starts the VM, ships the files, starts the server |
+| `trapper` | host | starts the VM, ships the files, starts the server |
 | `server.js` | host | the pipe to the VM, the outside recording, the page |
 | `guest.js` | VM | the wallet's servers, the browser, Trainspotter |
 | `page.html` | your browser | the wallet, the lists |
