@@ -45,7 +45,7 @@
   .up .tag { color:var(--green); } .down .tag { color:var(--red); } .behind .tag, .empty-relay .tag { color:var(--amber); } .none .tag { color:var(--dim); }
   .kit { padding:8px 0; border-top:1px solid var(--line); } .kit:first-of-type { border-top:0; }
   .kit .top { display:grid; grid-template-columns:64px 1fr auto; gap:8px; align-items:baseline; }
-  .kit .top button { padding:3px 9px; font-size:12px; }
+  .kit .top button { padding:3px 9px; font-size:12px; } .kit .top button[hidden] { display:none; }
   .facts { margin:4px 0 0 72px; display:grid; grid-template-columns:minmax(90px, max-content) 1fr; gap:2px 10px; font-size:12px; }
   .facts span:nth-child(odd) { color:var(--dim); } .facts span { overflow-wrap:anywhere; min-width:0; }
   .kit pre { margin:8px 0 0; padding:8px; max-height:320px; overflow:auto; background:var(--bg); border:1px solid var(--line); border-radius:8px; font:11px/1.4 ui-monospace, Menlo, monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -136,7 +136,7 @@ function drawKit() {
     let el = $(`kit-${x.id}`);
     if (!el) {
       el = document.createElement("div"); el.id = `kit-${x.id}`;
-      el.innerHTML = `<div class="top"><span class="tag"></span><span class="host"></span><span></span></div><div class="facts"></div>`;
+      el.innerHTML = `<div class="top"><span class="tag"></span><span class="host"></span><span><button class="act" hidden></button></span></div><div class="facts"></div>`;
       if (x.log) {
         const b = document.createElement("button"); b.textContent = "Log"; el.querySelector(".top span:last-child").append(b);
         b.onclick = () => {
@@ -148,6 +148,10 @@ function drawKit() {
       box.append(el);
     }
     el.className = `kit ${x.state === "empty" ? "empty-relay" : x.state}`;
+    const act = el.querySelector(".act");
+    if (!act.disabled) { act.hidden = !x.action; if (x.action) { act.textContent = x.action.label; act.onclick = async () => {
+      act.disabled = true; act.textContent = "Working"; const r = await post({ cmd: x.action.cmd }); act.disabled = false;
+      if (r.error) act.textContent = r.error.slice(0, 60); else act.hidden = true; }; } }
     el.querySelector(".tag").textContent = { up: "UP", down: "DOWN", behind: "BEHIND", empty: "EMPTY", none: "NONE" }[x.state] || x.state;
     el.querySelector(".host").innerHTML = `${esc(x.name)}<div class="sub">${esc(x.what)}</div>`;
     el.querySelector(".facts").innerHTML = (x.facts || []).map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join("");
