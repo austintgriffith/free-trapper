@@ -3,7 +3,7 @@
 // to the host in JSON lines: events out on stdout, commands in on stdin.
 //
 // Out: {type:"stop"|"broke"|"req"|"frame"|"running"|"kit"|"status"|"reply", ...}
-// In:  {cmd:"tap"|"type"|"key"|"scroll"|"goto"|"reload"|"back"|"eval"|"log"|"relay"|"update"|"restart", ...}
+// In:  {cmd:"tap"|"type"|"key"|"scroll"|"goto"|"reload"|"back"|"eval"|"update"|"restart", ...}
 //
 // No proxy and no decryption here: Trainspotter reads packet headers inside, the
 // host records the same traffic outside.
@@ -121,6 +121,7 @@ function running() {
 
 
 // ── the kit: each tool the wallet stands on, whether it is up, and how it is set ──
+// Read only (Austin 11-23): the kit shows; the wallet is where a thing gets made or changed.
 // a key in an address or a log line is never shown
 const mask = (s) => String(s).replace(/\/v2\/[^\s/?#"']+/g, "/v2/…").replace(/((?:api[_-]?key|token|secret)=)[^\s&"']+/gi, "$1…");
 const ask = (url, o = {}) => fetch(url, { ...o, signal: AbortSignal.timeout(4000) }).then((r) => r.json()).catch(() => null);
@@ -165,7 +166,7 @@ let relayAddr = "";
 async function relayItem() {
   const base = { id: "relay", name: "Relay", what: "pays the gas for a send; each send's fee pays it back" };
   if (!relayAddr) relayAddr = sh(`cd ${path.join(IW, "web")} && node -e 'const k=(require("fs").readFileSync(".env.local","utf8").match(/^RELAYER_PRIVATE_KEY=[\\x22\\x27]?(0x[0-9a-fA-F]{64})/m)||[])[1]; if(k) console.log(require("viem/accounts").privateKeyToAccount(k).address)' 2>/dev/null`).trim();
-  if (!relayAddr) return { ...base, state: "none", action: { cmd: "relay", label: "Make my relay" }, facts: [["Here", "not made yet. A send stops at \"Make your relay\"."]] };
+  if (!relayAddr) return { ...base, state: "none", facts: [["Here", "not made yet. The wallet makes it: Settings → Your relay, or the first send asks."]] };
   const wei = await rpc("eth_getBalance", [relayAddr, "latest"]);
   const eth = wei === undefined ? null : Number(BigInt(wei)) / 1e18;
   return { ...base, state: eth === null ? "down" : eth > 0 ? "up" : "empty", log: "next", facts: [["Address", relayAddr],
@@ -307,13 +308,6 @@ const cmds = {
   async update() { if (await startWallet({ update: true })) await startBrowser(); },
   async restart() { if (await startWallet()) await startBrowser(); },
   async sh({ c }) { return sh(c).slice(0, 8000); },
-  // make the relay: the wallet's own route (Settings → Your relay does the same). The key is made and kept in the box.
-  async relay() {
-    const r = await ask("http://127.0.0.1:3000/api/local/relay", { method: "POST" });
-    if (!r || !r.address) throw new Error((r && r.error) || "the wallet didn't answer");
-    relayAddr = ""; kit().catch(() => {});
-    return r.address;
-  },
   // the end of one of the kit's logs (names: the keys of `files`)
   async log({ name, lines = 200 }) {
     const f = files[name]; if (!f) throw new Error(`no log ${name}`);

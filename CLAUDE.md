@@ -17,6 +17,8 @@ is from that, live.
   the last answer, and a finding to write down.
 - **A network with no node of yours** has three choices only: run a node, use Alchemy, or hide it. The wallet's
   Settings → No external traffic hides them. Focus is Ethereum first.
+- **The kit is read only.** It shows what is there and how it is set. Making or changing a thing (a relay, a node)
+  is the wallet's job, in the wallet's screens.
 - Never a real wallet or real key in the box. The test wallet's passkey is virtual and lives only in the VM image.
 - Leave the wallet on Home when you finish a test: Austin watches the same screen.
 - Nothing machine-specific in git (addresses, host names, the page token): that goes in `LOCAL.md` and `.env`.

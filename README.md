@@ -35,11 +35,12 @@ The top of the page lists each tool the wallet stands on, whether it is up, and 
 
 - **Node:** its program, network, newest block, peers, and whether it traces and keeps old history.
 - **Wallet, Indexer, Simulator:** address, code version, settings, and a Log button.
-- **Relay:** its address and its ETH, read from your node. No relay yet: a Make my relay button (the wallet's own route makes the key, in the box).
+- **Relay:** its address and its ETH, read from your node.
 - **Transaction words, Trainspotter, the outside watcher.**
 - **Not in the kit yet:** a light client of your own, local apps.
 
-Keys in addresses and log lines are hidden. Looking at the kit asks only your node and the box itself.
+Keys in addresses and log lines are hidden. The kit is read only: it shows, and the wallet is where a thing gets made or changed.
+Looking at the kit asks only your node and the box itself.
 
 ## 🦫 The lists
 
@@ -59,7 +60,7 @@ curl -s -X POST ${URL}cmd -d '{"cmd":"click","name":"Apps"}'
 ```
 
 Commands: `tap {x,y}`, `touch {phase,x,y}`, `click {name}`, `fill {placeholder,text}`, `type {text}`, `key {key}`,
-`scroll {dy}`, `goto {url}`, `back`, `reload`, `text`, `eval {js}`, `tabs`, `tab {i}`, `sh {c}`, `log {name}`, `relay`,
+`scroll {dy}`, `goto {url}`, `back`, `reload`, `text`, `eval {js}`, `tabs`, `tab {i}`, `sh {c}`, `log {name}`,
 `restart`, `update`, `clear`.
 
 ## 🛖 What it needs
