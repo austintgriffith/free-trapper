@@ -1,6 +1,6 @@
 # 🦫 Free Trapper
 
-Named for the free trappers: mountain men who worked for no company and carried everything they needed.
+🧔 Named for the free trappers: mountain men who worked for no company and carried everything they needed. 🏔️
 
 The local [Instant Wallet](https://github.com/clawdbotatg/instant-wallet) in a macOS VM that stays up. One page
 shows the wallet (you can tap it), every host it reaches, and what broke. It's how we find what the wallet leaks
@@ -18,26 +18,26 @@ CROPS: Censorship resistance, Open source, Privacy, Security.
 
 The page is on port 8899, home network only, with a token in the address.
 
-## What watches
+## 🪤 What watches
 
-- **Inside:** [Trainspotter](https://github.com/austintgriffith/trainspotter). The host name and the program that
+- 🛖 **Inside:** [Trainspotter](https://github.com/austintgriffith/trainspotter). The host name and the program that
   made each connection.
-- **Outside:** tcpdump on the VM's bridge. A connection Trainspotter missed shows as "seen outside only".
-- **The page's requests:** the browser reports each one with its path and body, so a leak shows what it carried.
-- **What broke:** page errors, failed and blocked requests, and error lines from the wallet's own logs.
+- 🏔️ **Outside:** tcpdump on the VM's bridge. A connection Trainspotter missed shows as "seen outside only".
+- 🦫 **The page's requests:** the browser reports each one with its path and body, so a leak shows what it carried.
+- 🪓 **What broke:** page errors, failed and blocked requests, and error lines from the wallet's own logs.
 
 No proxy and no decryption. For the full body of every request, use
 [crops-lab](https://github.com/austintgriffith/crops-lab).
 
-## The lists
+## 🦫 The lists
 
-- **Leaks:** anything that is not your node, the box, or macOS's own Apple traffic.
-- **Allowed:** your node (`NODE_URL`) and the box's own network.
-- **The Mac itself:** macOS calling Apple. Not the wallet.
+- 🪤 **Leaks:** anything that is not your node, the box, or macOS's own Apple traffic.
+- 🛖 **Allowed:** your node (`NODE_URL`) and the box's own network.
+- 🧔 **The Mac itself:** macOS calling Apple. Not the wallet.
 
 Clear empties the lists, so you can do one thing and see only what it caused.
 
-## Driving it without the page
+## 🪓 Driving it without the page
 
 ```
 URL=$(./trapper url)
@@ -50,7 +50,7 @@ Commands: `tap {x,y}`, `touch {phase,x,y}`, `click {name}`, `fill {placeholder,t
 `scroll {dy}`, `goto {url}`, `back`, `reload`, `text`, `eval {js}`, `tabs`, `tab {i}`, `sh {c}`, `restart`,
 `update`, `clear`.
 
-## What it needs
+## 🛖 What it needs
 
 - A Mac with [tart](https://tart.run) and passwordless tcpdump:
   `echo "$USER ALL=(root) NOPASSWD: /usr/sbin/tcpdump" | sudo tee /etc/sudoers.d/crops-tcpdump`
@@ -60,7 +60,7 @@ Commands: `tap {x,y}`, `touch {phase,x,y}`, `click {name}`, `fill {placeholder,t
   `GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -o trainspotter ./cmd/trainspotter` in its repo.
 - Your own Ethereum node: `NODE_URL=http://…:8545 ./trapper up`.
 
-## Files
+## 🧔 Files
 
 | File | Runs | Does |
 |---|---|---|
@@ -69,7 +69,7 @@ Commands: `tap {x,y}`, `touch {phase,x,y}`, `click {name}`, `fill {placeholder,t
 | `guest.js` | VM | the wallet's servers, the browser, Trainspotter |
 | `page.html` | your browser | the wallet, the lists |
 
-## Not built yet
+## 🏔️ Not built yet
 
 - Sealed mode: the box can reach only your node, and any other attempt fails.
 
