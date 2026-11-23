@@ -36,7 +36,7 @@ The top of the page lists each tool the wallet stands on, whether it is up, and 
 - **Node:** its program, network, newest block, peers, and whether it traces and keeps old history.
 - **Wallet, Indexer, Simulator:** address, code version, settings, and a Log button.
 - **Relay:** its address and its ETH, read from your node.
-- **Transaction words, Trainspotter, the outside watcher.**
+- **Clear Signing, Trainspotter, the outside watcher.**
 - **Not in the kit yet:** a light client of your own, local apps.
 
 Keys in addresses and log lines are hidden. The kit is read only: it shows, and the wallet is where a thing gets made or changed.
