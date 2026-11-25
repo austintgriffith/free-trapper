@@ -43,7 +43,10 @@ What the box has shown about the local Instant Wallet. Newest first. Each line s
 
 1. **A relay in the box**, so a send and its simulation can be tested end to end. Needs about $5 of ETH on
    mainnet sent to a key the box makes (Settings → Make my relay). Austin's call.
-2. **Earn, Borrow, Stake locally**: run instant-wallet-apps inside the box and let the page frame it.
+2. **Earn, Borrow, Stake locally**: built 11-25, **not yet run in the box**. run-local.sh clones and builds
+   instant-wallet-apps and serves it at `https://local.instantwallet.io:4174`; the wallet's page may frame that
+   address with the switch on. To check here: Update wallet, open Apps → Morpho, read Leaks and What broke. Still
+   outside by design, and blocked with the switch on: Morpho's API, LI.FI (cbETH, rETH), ENS's index.
 3. **Revoke from the node**, without Safe's server.
 4. **Sealed mode**: the VM can reach only the node; any other attempt fails the run. Not built. (pf inside the VM,
    or on the host.)

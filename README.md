@@ -37,7 +37,8 @@ The top of the page lists each tool the wallet stands on, whether it is up, and 
 - **Wallet, Indexer, Simulator:** address, code version, settings, and a Log button.
 - **Relay:** its address and its ETH, read from your node.
 - **Clear Signing, Trainspotter, the outside watcher.**
-- **Not in the kit yet:** a light client of your own, local apps.
+- **Apps:** the wallet's own copy of Earn, Borrow, Stake ETH, ENS and Morpho, when the wallet built one.
+- **Not in the kit yet:** a light client of your own.
 
 Keys in addresses and log lines are hidden. The kit is read only: it shows, and the wallet is where a thing gets made or changed.
 Looking at the kit asks only your node and the box itself.
