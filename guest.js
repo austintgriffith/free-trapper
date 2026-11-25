@@ -22,6 +22,8 @@ const PROFILE = path.join(LAB, "wallet-profile");
 const CRED = path.join(PROFILE, "instant-passkey.json");
 const SITE = "https://local.instantwallet.io";
 const NODE_URL = process.env.IW_NODE_ENV || "";
+const BEACON_URL = process.env.IW_BEACON_ENV || "";
+const beacon = () => { try { return (fs.readFileSync(path.join(IW, "web/.env.local"), "utf8").match(/^BEACON_URL_1=(.+)$/m) || [])[1] || ""; } catch { return ""; } };
 
 const out = (o) => process.stdout.write(JSON.stringify({ t: Date.now(), ...o }) + "\n");
 const status = (text) => out({ type: "status", text });
@@ -69,8 +71,11 @@ async function startWallet({ update = false } = {}) {
     status(`Wallet code: ${sh(`cd ${IW} && git log --oneline -1`).trim()} ${r.includes("Already") ? "(no change)" : ""}`);
   }
   const envFile = path.join(IW, "web/.env.local");
-  let env = fs.existsSync(envFile) ? fs.readFileSync(envFile, "utf8").split("\n").filter((l) => l && !l.startsWith("RPC_URL_")).join("\n") + "\n" : "";
+  let env = fs.existsSync(envFile) ? fs.readFileSync(envFile, "utf8").split("\n").filter((l) => l && !l.startsWith("RPC_URL_") && !l.startsWith("BEACON_URL_")).join("\n") + "\n" : "";
   if (NODE_URL) env += `RPC_URL_1=${NODE_URL}\n`;
+  // the node's consensus side (its beacon API): with it the wallet's light client builds its own proofs from the
+  // node and asks no prover. Not set: run-local.sh looks for it beside the node at each start.
+  if (BEACON_URL) env += `BEACON_URL_1=${BEACON_URL}\n`;
   fs.writeFileSync(envFile, env, { mode: 0o600 });
   const log = fs.openSync(path.join(LAB, "out", "run-local.log"), "a");
   server = spawn("./run-local.sh", [], { cwd: IW, env: { ...process.env, NO_OPEN: "1" }, stdio: ["ignore", log, log], detached: true });
@@ -83,6 +88,8 @@ async function startWallet({ update = false } = {}) {
     await sleep(3000);
   }
   status(`Wallet up: ${sh(`cd ${IW} && git log --oneline -1`).trim().slice(0, 70)}`);
+  // proofs must come from the node, never from Colibri's prover
+  if (!beacon()) broke("wallet", "no beacon API found beside the node (Lighthouse: --light-client-server, port 5052; or BEACON_URL in .env): the light client would ask Colibri's prover");
   return true;
 }
 
@@ -115,7 +122,7 @@ function running() {
     const cmd = sh(`ps -o command= -p ${f[1]}`).trim().replace(HOME, "~").slice(0, 110);
     if (!rows.some((r) => r.pid === f[1] && r.port === port)) rows.push({ name: f[0], pid: f[1], port, cmd });
   }
-  out({ type: "running", rows, wallet: sh(`cd ${IW} && git log --oneline -1`).trim().slice(0, 80), node: NODE_URL,
+  out({ type: "running", rows, wallet: sh(`cd ${IW} && git log --oneline -1`).trim().slice(0, 80), node: NODE_URL, beacon: beacon(),
     noext: fs.existsSync(path.join(DATA, "no-external.json")) });
 }
 

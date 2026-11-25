@@ -74,6 +74,9 @@ Commands: `tap {x,y}`, `touch {phase,x,y}`, `click {name}`, `fill {placeholder,t
   `GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -o trainspotter ./cmd/trainspotter` in its repo.
 - Your own Ethereum node, with `debug_traceCall` on for the simulator. Put it in `.env` beside the script:
   `NODE_URL=http://<your node>:8545`
+- Its beacon API with light client data on (Lighthouse: `--light-client-server`), so the wallet proves balances and
+  the signing preview from your node, with no prover. Found by itself on the usual ports; elsewhere, add
+  `BEACON_URL=http://<your node>:5052`. Not found: an error line on the page, and the top line says "NOT your node".
 
 ## 🧔 Files
 

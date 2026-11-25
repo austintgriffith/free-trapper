@@ -113,7 +113,7 @@ function drawBroke() {
 function drawRunning() {
   const r = S.running; if (!r) return;
   $("runsum").textContent = `${r.rows.length} listening`;
-  $("meta").textContent = `${r.wallet || ""} · node ${r.node || "none"} · No external traffic: ${r.noext ? "on" : "off"}${S.outside ? " · outside recording on" : " · NO outside recording"}`;
+  $("meta").textContent = `${r.wallet || ""} · node ${r.node || "none"} · proofs: ${r.beacon ? "your node" : "NOT your node"} · No external traffic: ${r.noext ? "on" : "off"}${S.outside ? " · outside recording on" : " · NO outside recording"}`;
   $("running").innerHTML = r.rows.map((x) => `<div class="row box"><span class="tag">:${esc(x.port)}</span><span class="host">${esc(x.name)}<div class="sub mono">${esc(x.cmd)}</div></span><span class="n">pid ${esc(x.pid)}</span></div>`).join("");
 }
 // the kit: one block per tool, kept by id so an open log stays open while the facts refresh

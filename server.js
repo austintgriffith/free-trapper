@@ -89,7 +89,7 @@ function addBroke(b) {
 // ── the pipe to the VM ─────────────────────────────────────────────────
 let guest = null, nextId = 1; const waiting = new Map();
 function connect() {
-  const env = `export PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin; export IW_NODE_ENV='${NODE_URL}' IW_UPDATE='${process.env.IW_UPDATE || ""}'; cd ~/lab && exec node live/guest.js`;
+  const env = `export PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin; export IW_NODE_ENV='${NODE_URL}' IW_BEACON_ENV='${process.env.BEACON_URL || ""}' IW_UPDATE='${process.env.IW_UPDATE || ""}'; cd ~/lab && exec node live/guest.js`;
   guest = spawn("tart", ["exec", "-i", VM, "bash", "-c", env], { stdio: ["pipe", "pipe", "pipe"] });
   guest.stderr.on("data", (d) => addBroke({ where: "lab", text: `vm: ${d.toString().trim().slice(0, 300)}` }));
   guest.on("exit", (c) => { S.status = `Lost the box (exit ${c}). Retrying.`; send({ type: "status", text: S.status }); setTimeout(connect, 10000); });

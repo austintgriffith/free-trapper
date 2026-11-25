@@ -39,6 +39,16 @@ What the box has shown about the local Instant Wallet. Newest first. Each line s
   the wallet keeps the local simulator on (6097b7d). Checked in the box: the indexer priced ETH and USDC from the
   node; the simulator runs with `PRICES_URL` and `NO_EXTERNAL_FILE` set.
 
+## 2026-11-25, proofs from the node (wallet b21761e)
+
+- The wallet's light client used Colibri's prover (colibri-proof.tech) and a checkpoint from beaconcha.in. Now a
+  local copy that finds its node's beacon API builds the proofs in the browser from the node alone.
+- The box says so on its top line ("proofs: your node") and shows an error when the beacon API isn't found.
+- **Not yet run in the box.** Checked on another computer with a stand-in for the node. To do here: `update`, see
+  "proofs: your node", walk Home with the switch on and off, and see no stop at colibri-proof.tech or beaconcha.in.
+  If the error shows, turn on Lighthouse's light client server on the node.
+- Gnosis still uses Colibri's prover: no Gnosis node here.
+
 ## Open, in order
 
 1. **A relay in the box**, so a send and its simulation can be tested end to end. Needs about $5 of ETH on

@@ -49,7 +49,7 @@ up() {
   say "shipping the lab's files"
   tar cf - -C "$DIR" guest.js trainspotter | tart exec -i "$VM" bash -c 'mkdir -p ~/lab/live ~/lab/out && cd ~/lab/live && tar xf - --no-same-owner && chmod +x trainspotter && pkill -f live/guest.js; true'
   stop_server
-  VM="$VM" GUEST_IP="$ip" NODE_URL="$NODE_URL" PORT="$PORT" IW_UPDATE="${IW_UPDATE:-}" nohup node "$DIR/server.js" </dev/null >>"$OUT/server.log" 2>&1 &
+  VM="$VM" GUEST_IP="$ip" NODE_URL="$NODE_URL" BEACON_URL="${BEACON_URL:-}" PORT="$PORT" IW_UPDATE="${IW_UPDATE:-}" nohup node "$DIR/server.js" </dev/null >>"$OUT/server.log" 2>&1 &
   echo $! > "$OUT/server.pid"
   sleep 2; url
 }
