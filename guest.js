@@ -58,7 +58,7 @@ const up = (url) => { try { execFileSync("curl", ["-sf", "-m", "4", "--noproxy",
 
 function stopWallet() {
   if (server) { try { process.kill(-server.pid); } catch {} server = null; }
-  sh("pkill -f run-local.sh; pkill -f 'next-server'; pkill -f 'next start'; pkill -f iw-indexer; pkill -f iw-sim; pkill -f local-ssl-proxy");
+  sh("pkill -f run-local.sh; pkill -f 'next-server'; pkill -f 'next start'; pkill -f iw-indexer; pkill -f iw-sim; pkill -f tools/serve.mjs; pkill -f local-ssl-proxy");
 }
 
 async function startWallet({ update = false } = {}) {
@@ -88,7 +88,7 @@ async function startWallet({ update = false } = {}) {
 
 // lines that look like trouble in the wallet's own logs
 const files = { "run-local": path.join(LAB, "out", "run-local.log"), next: path.join(DATA, "next.log"), run: path.join(DATA, "run.log"),
-  indexer: path.join(DATA, "indexer.log"), sim: path.join(DATA, "sim.log"), proxy: path.join(DATA, "proxy.log") };
+  indexer: path.join(DATA, "indexer.log"), sim: path.join(DATA, "sim.log"), apps: path.join(DATA, "apps.log"), proxy: path.join(DATA, "proxy.log") };
 function tailLogs() {
   const at = {};
   const bad = /error|No external traffic|ECONN|ENOTFOUND|EAI_AGAIN|fetch failed|unhandled|refused|timed? ?out|\b5\d\d\b/i;
@@ -209,7 +209,14 @@ async function kit() {
 
   items.push({ id: "light", name: "Light client", what: "checks the node's answers against proofs", state: "none", facts: [
     ["Here", "not running. The wallet has one in the browser (Colibri), but its proofs come from colibri-proof.tech, not from you."]] });
-  items.push({ id: "apps", name: "Apps", what: "Earn, Borrow, Stake", state: "none", facts: [["Here", "not local. They load from instant-wallet-apps.vercel.app."]] });
+  // the wallet's own copy of the apps (run-local.sh builds instant-wallet-apps and serves it beside the wallet)
+  const ap = settings("tools/serve.mjs", /^(PORT|FRAMED_BY|NO_EXTERNAL_FILE)$/);
+  if (ap.PORT) items.push({ id: "apps", name: "Apps", what: "Earn, Borrow, Stake ETH, ENS, Morpho: your own copy", state: listens(ap.PORT) ? "up" : "down", log: "apps", facts: [
+    ["Address", `${SITE}:${Number(ap.PORT) - 1} (→ :${ap.PORT})`], ["Code", commit(path.join(DATA, "instant-wallet-apps"))],
+    ["Framed by", ap.FRAMED_BY || "anyone"], ["NO_EXTERNAL_FILE", ap.NO_EXTERNAL_FILE || ""],
+    ["Still outside", `Morpho's API, LI.FI (cbETH, rETH), ENS's index${noext ? ": blocked now, No external traffic is on" : ""}`]].filter((f) => f[1]) });
+  else items.push({ id: "apps", name: "Apps", what: "Earn, Borrow, Stake ETH, ENS, Morpho", state: "none", facts: [
+    ["Here", "not local. They load from instant-wallet-apps.vercel.app. A newer wallet builds its own copy: Update wallet."]] });
   out({ type: "kit", items });
 }
 
