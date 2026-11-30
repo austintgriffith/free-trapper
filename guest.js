@@ -295,6 +295,8 @@ async function startBrowser() {
     broke("request", `${r.status()} ${r.request().method()} ${u.host}${u.pathname}`);
   } catch {} });
   ctx.on("page", (p) => watch(p).catch(() => {}));
+  // one tab: a tab the browser brought back from last time (an old Trainspotter map) fills What broke with its own errors
+  for (const old of ctx.pages().slice(1)) await old.close().catch(() => {});
   const p = ctx.pages()[0] || (await ctx.newPage());
   await watch(p);
   status("Opening the wallet");

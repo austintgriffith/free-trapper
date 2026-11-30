@@ -53,11 +53,12 @@ Seen in the box, on the real node (reth 2.5.0 + Lighthouse 8.2.2).
 
 - **No stop at colibri-proof.tech or beaconcha.in.** The top line says "proofs: your node". The light client asked
   only the node's beacon API, through the wallet's server.
-- **But no balance is proven.** Both rows on Home stay faded. Two causes:
-  1. **The node gives no proof past its newest block.** `eth_getProof` one block back: "distance to target block
+- **Balances are proven from the node, after one fix.** Both rows on Home were faded at first. Two causes:
+  1. **The node gave no proof past its newest block.** `eth_getProof` one block back: "distance to target block
      exceeds maximum proof window". reth's default. The light client proves a few blocks back, so every proof
-     fails. Fix on the node: `--rpc.eth-proof-window 64` (or more) and a restart. Austin's call. The kit's Node row
-     now shows it.
+     failed. **Fixed the same day:** the node now runs with `--rpc.eth-proof-window 128`, through a new `--proofs`
+     flag in buidlguidl-client (PR 72). Seen after: both rows full within 20 s, nothing asked but the node. A proof
+     8 blocks back took 0.24 s; 64 back, 7 s the first time. The kit's Node row shows the setting.
   2. **A wallet bug: stuck on a checkpoint the node can't serve.** Colibri takes the newest finalized checkpoint
      and saves it (browser Cache "colibri-storage", `states_1`). When that epoch's first slot had no block,
      Lighthouse answers 404 for its bootstrap, for good. Colibri asks for the same one again on every load and never
@@ -71,12 +72,14 @@ Seen in the box, on the real node (reth 2.5.0 + Lighthouse 8.2.2).
 - One UDP connection to a Google address each time an app opens, seen outside only. The page made no outside
   request: the test Chromium. Not explained further.
 - At start, as before: GitHub, npm, Google Fonts (during the build).
+- An old Trainspotter tab the browser brought back filled What broke with its own errors. The box now closes extra
+  tabs when it starts.
 - Not walked today: Send, Swap, the switch OFF.
 
 ## Open, in order
 
-0. **Proven balances**: the node's proof window (Austin's call), then the wallet's stuck checkpoint. Then walk
-   Home again and see both rows go full.
+0. **The wallet's stuck checkpoint** (above). Proven balances work until it happens again: about one epoch in a
+   hundred starts with a missed slot.
 1. **A relay in the box**, so a send and its simulation can be tested end to end. Needs about $5 of ETH on
    mainnet sent to a key the box makes (Settings → Make my relay). Austin's call.
 2. **Earn, Borrow, Stake locally**: done, seen in the box 11-30. Still outside by design, and blocked with the

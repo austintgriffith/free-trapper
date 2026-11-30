@@ -78,7 +78,7 @@ Commands: `tap {x,y}`, `touch {phase,x,y}`, `click {name}`, `fill {placeholder,t
   the signing preview from your node, with no prover. Found by itself on the usual ports; elsewhere, add
   `BEACON_URL=http://<your node>:5052`. Not found: an error line on the page, and the top line says "NOT your node".
 - Proofs for blocks a few behind the newest (`eth_getProof`), or no balance is ever proven. reth gives none by
-  default: start it with `--rpc.eth-proof-window 64` or more.
+  default: start it with `--rpc.eth-proof-window 128` (buidlguidl-client: `--proofs`).
 
 ## 🧔 Files
 
