@@ -156,7 +156,9 @@ async function nodeItem() {
     const [client, chain, trace, old] = await Promise.all([rpc("web3_clientVersion"), rpc("eth_chainId"),
       rpc("debug_traceCall", [{ to: "0x0000000000000000000000000000000000000000" }, "latest", { tracer: "callTracer" }]),
       rpc("eth_getBalance", ["0x0000000000000000000000000000000000000000", "0x1"])]);
-    slow = { at: Date.now(), client, chain: hex(chain), trace: trace !== undefined, old: old !== undefined };
+    // a light client proves at a block a few behind the newest: the node must give proofs (eth_getProof) there too
+    const proof = await rpc("eth_getProof", ["0x0000000000000000000000000000000000000000", [], "0x" + (hex(head.number) - 8).toString(16)]);
+    slow = { at: Date.now(), client, chain: hex(chain), trace: trace !== undefined, old: old !== undefined, proof: proof !== undefined };
   }
   const age = Math.round(Date.now() / 1000 - hex(head.timestamp));
   const light = /helios|colibri|light/i.test(slow.client || "");
@@ -165,7 +167,8 @@ async function nodeItem() {
     ["Network", `${NETS[slow.chain] || "network"} (${slow.chain})`], ["Block", `${hex(head.number).toLocaleString("en-US")}, ${age}s old`],
     ["In step", syncing ? "no, still catching up" : "yes"], peers !== undefined && ["Peers", String(hex(peers))],
     ["Tracing (debug_traceCall)", slow.trace ? "on: the simulator can use it" : "OFF: the simulator can't use this node"],
-    ["Old history", slow.old ? "kept (archive)" : "not kept: ETH moves in Activity need an archive node"]].filter(Boolean) };
+    ["Old history", slow.old ? "kept (archive)" : "not kept: ETH moves in Activity need an archive node"],
+    ["Proofs (eth_getProof)", slow.proof ? "on, 8 blocks back: the light client can use it" : `OFF past the newest block: the light client can't prove a balance${/reth/i.test(slow.client || "") ? " (reth: --rpc.eth-proof-window)" : ""}`]].filter(Boolean) };
 }
 // The relay pays the gas for a send. Its key is in the wallet's web/.env.local and stays there: a child process reads
 // it and prints only the address. Its balance is read from your node, so looking at it reaches nobody else.
@@ -214,8 +217,11 @@ async function kit() {
   const ts = sh("pgrep -x trainspotter | head -1").trim();
   items.push({ id: "trainspotter", name: "Trainspotter", what: "the watcher inside the box: every connection and the program that made it", state: ts ? "up" : "down", facts: [["Process", ts ? `pid ${ts}` : "not running"]] });
 
-  items.push({ id: "light", name: "Light client", what: "checks the node's answers against proofs", state: "none", facts: [
-    ["Here", "not running. The wallet has one in the browser (Colibri), but its proofs come from colibri-proof.tech, not from you."]] });
+  // the wallet's light client (Colibri, in the browser). With the node's beacon API it builds its proofs from the node alone.
+  const bc = beacon();
+  items.push({ id: "light", name: "Light client", what: "checks the node's answers against proofs, in the wallet's browser", state: !bc ? "none" : slow.proof ? "up" : "behind", facts: [
+    ["Starts from", bc ? `your node's beacon API: ${mask(bc)}` : "NOT your node: no beacon API found beside it, so Colibri's prover (colibri-proof.tech) would be asked"],
+    bc && ["Proofs", slow.proof ? "built from your node" : "none yet: your node gives no proof past its newest block (see Node)"]].filter(Boolean) });
   // the wallet's own copy of the apps (run-local.sh builds instant-wallet-apps and serves it beside the wallet)
   const ap = settings("tools/serve.mjs", /^(PORT|FRAMED_BY|NO_EXTERNAL_FILE)$/);
   if (ap.PORT) items.push({ id: "apps", name: "Apps", what: "Earn, Borrow, Stake ETH, ENS, Morpho: your own copy", state: listens(ap.PORT) ? "up" : "down", log: "apps", facts: [

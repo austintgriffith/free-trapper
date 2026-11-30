@@ -44,19 +44,43 @@ What the box has shown about the local Instant Wallet. Newest first. Each line s
 - The wallet's light client used Colibri's prover (colibri-proof.tech) and a checkpoint from beaconcha.in. Now a
   local copy that finds its node's beacon API builds the proofs in the browser from the node alone.
 - The box says so on its top line ("proofs: your node") and shows an error when the beacon API isn't found.
-- **Not yet run in the box.** Checked on another computer with a stand-in for the node. To do here: `update`, see
-  "proofs: your node", walk Home with the switch on and off, and see no stop at colibri-proof.tech or beaconcha.in.
-  If the error shows, turn on Lighthouse's light client server on the node.
+- Run in the box on 11-30: see above.
 - Gnosis still uses Colibri's prover: no Gnosis node here.
+
+## 2026-11-30, the newest wallet in the box (wallet 35b6b75, apps 56ffeb0, switch ON)
+
+Seen in the box, on the real node (reth 2.5.0 + Lighthouse 8.2.2).
+
+- **No stop at colibri-proof.tech or beaconcha.in.** The top line says "proofs: your node". The light client asked
+  only the node's beacon API, through the wallet's server.
+- **But no balance is proven.** Both rows on Home stay faded. Two causes:
+  1. **The node gives no proof past its newest block.** `eth_getProof` one block back: "distance to target block
+     exceeds maximum proof window". reth's default. The light client proves a few blocks back, so every proof
+     fails. Fix on the node: `--rpc.eth-proof-window 64` (or more) and a restart. Austin's call. The kit's Node row
+     now shows it.
+  2. **A wallet bug: stuck on a checkpoint the node can't serve.** Colibri takes the newest finalized checkpoint
+     and saves it (browser Cache "colibri-storage", `states_1`). When that epoch's first slot had no block,
+     Lighthouse answers 404 for its bootstrap, for good. Colibri asks for the same one again on every load and never
+     takes a newer one. Seen: epoch 492807, three reloads over 7 minutes. Deleting the saved entry by hand fixed it
+     (the sync committee loaded). To fix in the wallet (`web/lib/safe/light.ts`): drop a saved checkpoint the node
+     can't serve. **Not fixed.**
+- **Earn, Borrow, Stake ETH, ENS, Morpho: all load from the box's own copy** (`local.instantwallet.io:4174`). No
+  wallet leak on any. Rates for Aave, Compound, Spark, Lido, cbETH and rETH came from the node. Blocked, as meant:
+  Morpho's API (its vaults show no rate) and ENS's index.
+- **Revoke: still broken.** "Safe's service didn't answer" (502 from `/api/safe/svc`).
+- One UDP connection to a Google address each time an app opens, seen outside only. The page made no outside
+  request: the test Chromium. Not explained further.
+- At start, as before: GitHub, npm, Google Fonts (during the build).
+- Not walked today: Send, Swap, the switch OFF.
 
 ## Open, in order
 
+0. **Proven balances**: the node's proof window (Austin's call), then the wallet's stuck checkpoint. Then walk
+   Home again and see both rows go full.
 1. **A relay in the box**, so a send and its simulation can be tested end to end. Needs about $5 of ETH on
    mainnet sent to a key the box makes (Settings → Make my relay). Austin's call.
-2. **Earn, Borrow, Stake locally**: built 11-25, **not yet run in the box**. run-local.sh clones and builds
-   instant-wallet-apps and serves it at `https://local.instantwallet.io:4174`; the wallet's page may frame that
-   address with the switch on. To check here: Update wallet, open Apps → Morpho, read Leaks and What broke. Still
-   outside by design, and blocked with the switch on: Morpho's API, LI.FI (cbETH, rETH), ENS's index.
+2. **Earn, Borrow, Stake locally**: done, seen in the box 11-30. Still outside by design, and blocked with the
+   switch on: Morpho's API, LI.FI, ENS's index. Next: Morpho's rates from the node.
 3. **Revoke from the node**, without Safe's server.
 4. **Sealed mode**: the VM can reach only the node; any other attempt fails the run. Not built. (pf inside the VM,
    or on the host.)
