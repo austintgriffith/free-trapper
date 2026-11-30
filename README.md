@@ -33,12 +33,12 @@ No proxy and no decryption. For the full body of every request, use
 
 The top of the page lists each tool the wallet stands on, whether it is up, and how it is set:
 
-- **Node:** its program, network, newest block, peers, and whether it traces and keeps old history.
+- **Node:** its program, network, newest block, peers, and whether it traces, keeps old history and gives proofs.
 - **Wallet, Indexer, Simulator:** address, code version, settings, and a Log button.
 - **Relay:** its address and its ETH, read from your node.
 - **Clear Signing, Trainspotter, the outside watcher.**
 - **Apps:** the wallet's own copy of Earn, Borrow, Stake ETH, ENS and Morpho, when the wallet built one.
-- **Not in the kit yet:** a light client of your own.
+- **Light client:** the wallet's own, in its browser. Whether it starts from your node, and whether your node gives it proofs.
 
 Keys in addresses and log lines are hidden. The kit is read only: it shows, and the wallet is where a thing gets made or changed.
 Looking at the kit asks only your node and the box itself.
@@ -77,6 +77,8 @@ Commands: `tap {x,y}`, `touch {phase,x,y}`, `click {name}`, `fill {placeholder,t
 - Its beacon API with light client data on (Lighthouse: `--light-client-server`), so the wallet proves balances and
   the signing preview from your node, with no prover. Found by itself on the usual ports; elsewhere, add
   `BEACON_URL=http://<your node>:5052`. Not found: an error line on the page, and the top line says "NOT your node".
+- Proofs for blocks a few behind the newest (`eth_getProof`), or no balance is ever proven. reth gives none by
+  default: start it with `--rpc.eth-proof-window 64` or more.
 
 ## 🧔 Files
 
