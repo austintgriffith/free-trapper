@@ -61,10 +61,10 @@ Seen in the box, on the real node (reth 2.5.0 + Lighthouse 8.2.2).
      8 blocks back took 0.24 s; 64 back, 7 s the first time. The kit's Node row shows the setting.
   2. **A wallet bug: stuck on a checkpoint the node can't serve.** Colibri takes the newest finalized checkpoint
      and saves it (browser Cache "colibri-storage", `states_1`). When that epoch's first slot had no block,
-     Lighthouse answers 404 for its bootstrap, for good. Colibri asks for the same one again on every load and never
-     takes a newer one. Seen: epoch 492807, three reloads over 7 minutes. Deleting the saved entry by hand fixed it
-     (the sync committee loaded). To fix in the wallet (`web/lib/safe/light.ts`): drop a saved checkpoint the node
-     can't serve. **Not fixed.**
+     Lighthouse answers 404 for its bootstrap, for good. Colibri asked for the same one again on every load and never
+     took a newer one. Seen: epoch 492807, three reloads over 7 minutes. **Fixed the same day** (wallet 77c378e): the
+     saved one is dropped and the light client starts from an older checkpoint the node can serve. Checked in the
+     box: the stuck checkpoint put back by hand, one 404, then both rows full.
 - **Earn, Borrow, Stake ETH, ENS, Morpho: all load from the box's own copy** (`local.instantwallet.io:4174`). No
   wallet leak on any. Rates for Aave, Compound, Spark, Lido, cbETH and rETH came from the node. Blocked, as meant:
   Morpho's API (its vaults show no rate) and ENS's index.
@@ -74,21 +74,33 @@ Seen in the box, on the real node (reth 2.5.0 + Lighthouse 8.2.2).
 - At start, as before: GitHub, npm, Google Fonts (during the build).
 - An old Trainspotter tab the browser brought back filled What broke with its own errors. The box now closes extra
   tabs when it starts.
-- Not walked today: Send, Swap, the switch OFF.
+- **Send, to the review screen:** an ENS name and its picture resolved from the node. No wallet leak. The review
+  screen said "No external traffic: api.coinbase.com", with no fee: the fee's ETH price came from Coinbase. **Fixed
+  the same day** (wallet 0e2bdd5): the price comes from the indexer. Now the send stops at "Fund your relay": the
+  wallet made a relay by itself, and it is empty.
+- **Swap, $0.50 of ETH to USDC:** a quote from Uniswap, read from the node. No wallet leak. Stops at "Fund your
+  relay" too.
+- Avatars: still 404 from `/api/avatar`.
+
+### With the switch OFF, idle on Home for 3 minutes (wallet 0e2bdd5)
+
+- Alchemy from the wallet's server: 13 networks, 10 to 14 calls each. About the same rate as on 11-23.
+- **The 403 bug is loud:** 500 error lines in 3 minutes. The page asks `/api/rpc/<network>` for seven networks
+  Alchemy refuses, 23 times each, and never stops.
+- Balances stayed proven from the node. The page itself made no outside request.
+- The switch went back ON after. No wallet leak in the next minute.
 
 ## Open, in order
 
-0. **The wallet's stuck checkpoint** (above). Proven balances work until it happens again: about one epoch in a
-   hundred starts with a missed slot.
-1. **A relay in the box**, so a send and its simulation can be tested end to end. Needs about $5 of ETH on
-   mainnet sent to a key the box makes (Settings → Make my relay). Austin's call.
+1. **Fund the box's relay**, so a send, a swap and their simulation can be tested end to end. The relay is made
+   (the kit's Relay row has its address). It needs about $5 of ETH on mainnet. Austin's call.
 2. **Earn, Borrow, Stake locally**: done, seen in the box 11-30. Still outside by design, and blocked with the
    switch on: Morpho's API, LI.FI, ENS's index. Next: Morpho's rates from the node.
 3. **Revoke from the node**, without Safe's server.
 4. **Sealed mode**: the VM can reach only the node; any other attempt fails the run. Not built. (pf inside the VM,
    or on the host.)
-5. Swap with an amount: is the quote from Uniswap on the node only?
-6. The 403 retry bug. Recheck the Coinbase call. Avatars locally.
+5. The 403 retry bug (500 error lines in 3 minutes with the switch off).
+6. Avatars locally. Morpho's rates from the node.
 7. GitHub and npm at start: ship them in the image, update only when asked.
 8. Other networks: each needs its own node. Base is the first one worth it (about 2 TB).
 9. Later, after the infra is clean: a privacy protocol (Kohaku), fresh addresses per payment (like Fluidkey).
