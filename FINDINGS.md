@@ -9,7 +9,7 @@ What the box has shown about the local Instant Wallet. Newest first. Each line s
 - **Alchemy, nonstop, from the wallet's server.** 13 networks, 310 to 370 calls each. Cause: the page reads all 14
   networks by design: balances every 10 s when idle, "is my Safe on this network?" once a minute. Only Ethereum
   had a node, so the rest went to Alchemy. A wallet deployed on Ethereum only still does this.
-- **A bug on top:** a network Alchemy refuses (403) is retried 4 times a minute, forever. Not fixed.
+- **A bug on top:** a network Alchemy refuses (403) is retried 4 times a minute, forever. **Fixed 11-30** (wallet a6abe06).
 - Alchemy's price API: 63 calls. GitHub and npm at every start (run-local.sh). Google Fonts from the server once,
   during the build.
 - The page itself made no outside request. Every wallet leak came from its server.
@@ -25,7 +25,7 @@ What the box has shown about the local Instant Wallet. Newest first. Each line s
 |---|---|
 | Home, balances, prices | works, from the node and the indexer |
 | Send, to the review screen | works; an ENS name resolved from the node |
-| Signing a send | **blocked**: "Make your relay". A passkey can't pay gas and a local copy has no relay until one is made and funded |
+| Signing a send | **works** since 11-30: the wallet made its relay, Austin funded it, a real send executed |
 | Simulation | the local simulator answers again (was a 404). **Not seen on a real review yet**: the send stops at the relay step first |
 | Swap | opens. No amount entered, so no quote tested |
 | Earn | **broken**: loads from instant-wallet-apps.vercel.app, blocked by the page's Content-Security-Policy. Borrow and Stake load the same way (not tried) |
@@ -90,16 +90,23 @@ Seen in the box, on the real node (reth 2.5.0 + Lighthouse 8.2.2).
 - Balances stayed proven from the node. The page itself made no outside request.
 - The switch went back ON after. No wallet leak in the next minute.
 
+### The relay funded, and the 403 bug fixed (same day, later)
+
+- **A real send went through:** ten cents of ETH to `atg.eth`, signed with the passkey, paid by the relay,
+  "Executed" in 15 seconds. No wallet leak. The relay took its fee back in the same transaction.
+- **The 403 bug is fixed** (wallet a6abe06): a network Alchemy refuses is asked once, then not for ten minutes.
+  Switch off, 3 minutes idle: 22 error lines (was 500), one per refused network. 11 networks are refused on this key.
+- Still to test with the funded relay: a real swap.
+
 ## Open, in order
 
-1. **Fund the box's relay**, so a send, a swap and their simulation can be tested end to end. The relay is made
-   (the kit's Relay row has its address). It needs about $5 of ETH on mainnet. Austin's call.
+1. **The relay is funded** (11-30). A real send works. Next: a real swap.
 2. **Earn, Borrow, Stake locally**: done, seen in the box 11-30. Still outside by design, and blocked with the
    switch on: Morpho's API, LI.FI, ENS's index. Next: Morpho's rates from the node.
 3. **Revoke from the node**, without Safe's server.
 4. **Sealed mode**: the VM can reach only the node; any other attempt fails the run. Not built. (pf inside the VM,
    or on the host.)
-5. The 403 retry bug (500 error lines in 3 minutes with the switch off).
+5. The 403 retry bug: fixed 11-30.
 6. Avatars locally. Morpho's rates from the node.
 7. GitHub and npm at start: ship them in the image, update only when asked.
 8. Other networks: each needs its own node. Base is the first one worth it (about 2 TB).
