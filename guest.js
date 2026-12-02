@@ -309,19 +309,24 @@ async function startBrowser() {
 }
 
 // ── commands from the host ─────────────────────────────────────────────
+// One kept session for touches and scrolls. Never detach a session from the wallet's page: Chromium then drops the
+// page's virtual passkey, the next sign opens Chromium's own passkey box, which the picture doesn't show, and the send
+// hangs (seen 12-01: one scroll, then every sign).
+async function input() {
+  if (!touchCdp || touchPage !== page) { touchCdp = await ctx.newCDPSession(page); touchPage = page; }
+  return touchCdp;
+}
 const cmds = {
   async tap({ x, y }) { await page.touchscreen.tap(x, y); },
   // a real finger: start, move, end. So a drag in the lab page is a drag in the wallet (pull a sheet down, scroll a list)
   async touch({ phase, x, y }) {
-    if (!touchCdp || touchPage !== page) { touchCdp = await ctx.newCDPSession(page); touchPage = page; }
-    await touchCdp.send("Input.dispatchTouchEvent", { type: phase === "start" ? "touchStart" : phase === "move" ? "touchMove" : "touchEnd",
+    await (await input()).send("Input.dispatchTouchEvent", { type: phase === "start" ? "touchStart" : phase === "move" ? "touchMove" : "touchEnd",
       touchPoints: phase === "end" ? [] : [{ x, y }] });
   },
   async type({ text }) { await page.keyboard.insertText(text); },
   async key({ key }) { await page.keyboard.press(key); },
   async scroll({ x = 195, y = 420, dy = 300 }) {
-    const c = await ctx.newCDPSession(page);
-    await c.send("Input.synthesizeScrollGesture", { x, y, yDistance: -dy, speed: 1800 }); await c.detach().catch(() => {});
+    await (await input()).send("Input.synthesizeScrollGesture", { x, y, yDistance: -dy, speed: 1800 });
   },
   async goto({ url }) { await page.goto(url.startsWith("http") ? url : SITE + url, { waitUntil: "load", timeout: 60000 }); },
   async reload() { await page.reload({ waitUntil: "load", timeout: 60000 }); },
