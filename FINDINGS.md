@@ -98,6 +98,16 @@ Seen in the box, on the real node (reth 2.5.0 + Lighthouse 8.2.2).
   Switch off, 3 minutes idle: 22 error lines (was 500), one per refused network. 11 networks are refused on this key.
 - Still to test with the funded relay: a real swap.
 
+## 2026-12-01, the send that hung in the live demo
+
+- **A box bug, not the wallet.** One scroll in the page (mouse wheel, or Up / Down) and every sign after it hung.
+  The scroll opened a browser debug session and closed it; Chromium drops the page's virtual passkey when any such
+  session closes. The next sign opened Chromium's own passkey box, which the picture of the wallet does not show.
+- Seen in the box: passkey there after a start, gone after one scroll, a test sign then failed. **Fixed** (guest.js:
+  touches and scrolls share one session that is never closed). After: three scrolls and a touch, the passkey still
+  there, a test sign passed.
+- Scripts only click, so every scripted send had worked.
+
 ## Open, in order
 
 1. **The relay is funded** (11-30). A real send works. Next: a real swap.
